@@ -97,6 +97,12 @@
             <div class="format-tag">YDK READY</div>
           </div>
 
+          <div class="deck-price" id="deck-price">
+            <span id="deck-price-total">Deck total: —</span>
+            <small id="deck-price-note">Prices from TCGplayer via YGOPRODeck.</small>
+            <small>Your deck is saved in this browser.</small>
+          </div>
+
           <div class="banlist-warning" id="banlist-warning" hidden></div>
 
           <div class="share-box" id="share-box" hidden>
@@ -143,10 +149,43 @@
           <form class="card-search" id="card-search-form">
             <label for="card-search-input">SEARCH REAL CARDS — YGOPRODECK</label>
             <div class="card-search-row">
-              <input id="card-search-input" type="search" placeholder="e.g. Dark Magician" autocomplete="off" required minlength="2">
+              <input id="card-search-input" type="search" placeholder="e.g. Dark Magician" autocomplete="off">
               <button class="button button-primary" type="submit">Search</button>
             </div>
-            <p class="card-search-status" id="card-search-status" aria-live="polite">Type a card name — results come from the YGOPRODeck database.</p>
+            <div class="search-filters">
+              <label>Type
+                <select id="filter-type">
+                  <option value="">Any type</option>
+                  <option>Normal Monster</option>
+                  <option>Effect Monster</option>
+                  <option>Ritual Monster</option>
+                  <option>Fusion Monster</option>
+                  <option>Synchro Monster</option>
+                  <option>Xyz Monster</option>
+                  <option>Link Monster</option>
+                  <option>Pendulum Effect Monster</option>
+                  <option>Spell Card</option>
+                  <option>Trap Card</option>
+                </select>
+              </label>
+              <label>Attribute
+                <select id="filter-attribute">
+                  <option value="">Any attribute</option>
+                  <option>DARK</option>
+                  <option>LIGHT</option>
+                  <option>EARTH</option>
+                  <option>WATER</option>
+                  <option>FIRE</option>
+                  <option>WIND</option>
+                  <option>DIVINE</option>
+                </select>
+              </label>
+              <label>Archetype
+                <input id="filter-archetype" type="text" placeholder="e.g. Dark Magician" autocomplete="off">
+              </label>
+              <button class="button button-quiet" id="clear-filters" type="button">Clear filters</button>
+            </div>
+            <p class="card-search-status" id="card-search-status" aria-live="polite">Type a card name, pick filters, or both — results come from the YGOPRODeck database.</p>
             <ul class="search-results" id="card-search-results"></ul>
           </form>
           <div class="card-placeholder" id="card-preview">
@@ -170,7 +209,7 @@
         </aside>
       </section>
       <section class="view-panel tool-view" id="view-analytics" hidden>
-        <div class="tool-heading"><div><span class="eyebrow">02 / DECK INTELLIGENCE</span><h2>Analytics dashboard</h2><p>Transparent calculations from the cards currently loaded. No guessed ratings.</p></div><span class="live-pill">LOCAL CALCULATIONS</span></div>
+        <div class="tool-heading"><div><span class="eyebrow">02 / DECK INTELLIGENCE</span><h2>Analytics dashboard</h2><p>Transparent calculations from the cards currently loaded. No guessed ratings.</p></div><span class="live-pill">CALCULATIONS</span></div>
         <div class="metric-grid">
           <article class="metric-card"><span>MAIN DECK SIZE</span><strong id="analytics-main">0</strong><small>Cards currently loaded</small></article>
           <article class="metric-card"><span>EXTRA DECK SIZE</span><strong id="analytics-extra">0</strong><small>Cards currently loaded</small></article>

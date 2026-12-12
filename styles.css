@@ -321,3 +321,15 @@ button, input, select, textarea { touch-action: manipulation; }
 }
 .sample-decks > span { color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: .08em; margin-right: 4px; }
 .sample-decks .button { padding: 8px 10px; font-size: 10px; }
+
+/* Card prices, saved-deck note, and search filters */
+.deck-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 19px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.deck-price #deck-price-total { color: var(--gold-bright); font-family: "Cinzel", serif; font-size: 16px; letter-spacing: .02em; }
+.deck-price small { color: var(--muted); font-size: 10px; line-height: 1.5; }
+.card-price { color: var(--gold-bright); font: 11px "DM Mono", monospace; white-space: nowrap; }
+.ygo-priceline { color: var(--gold-bright); font-size: 12px; font-weight: 700; padding: 4px 2px 0; }
+.search-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.search-filters label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: .08em; }
+.search-filters select, .search-filters input { width: 100%; min-height: 38px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #1a2118; color: var(--text); font-size: 13px; }
+.search-filters select:focus, .search-filters input:focus { border-color: var(--gold); outline: none; }
+.search-filters #clear-filters { align-self: end; min-height: 38px; }

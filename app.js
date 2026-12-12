@@ -10,6 +10,8 @@
 const YGO_API = "https://db.ygoprodeck.com/api/v7/cardinfo.php";
 const CARD_CACHE_KEY = "duel-mentor-card-cache-v1";
 const SEARCH_CACHE_KEY = "duel-mentor-search-cache-v1";
+const DECK_SAVE_KEY = "duel-mentor-saved-deck-v1";
+let autosaveEnabled = false;
 
 const decks = { main: [], extra: [], side: [] };
 let activeDeck = "main";
@@ -47,13 +49,17 @@ function normalizeCard(raw) {
     linkval: raw.linkval, scale: raw.scale,
     archetype: raw.archetype || "",
     banlist: raw.banlist_info ? { tcg: raw.banlist_info.ban_tcg || null, ocg: raw.banlist_info.ban_ocg || null } : null,
+    price: (() => { const p = raw.card_prices && raw.card_prices[0] ? parseFloat(raw.card_prices[0].tcgplayer_price) : NaN; return Number.isFinite(p) && p > 0 ? p : null; })(),
     image: img.image_url || `https://images.ygoprodeck.com/images/cards/${raw.id}.jpg`,
     image_small: img.image_url_small || `https://images.ygoprodeck.com/images/cards_small/${raw.id}.jpg`,
   };
 }
 function cacheCards(cards) {
   let changed = false;
-  for (const c of cards) if (!cardCache.has(c.id)) { cardCache.set(c.id, c); changed = true; }
+  for (const c of cards) {
+    const old = cardCache.get(c.id);
+    if (!old || old.price === undefined) { cardCache.set(c.id, c); changed = true; }
+  }
   if (changed) saveCaches();
   return cards;
 }
@@ -64,21 +70,36 @@ async function fetchCardInfo(url) {
   const json = await res.json();
   return cacheCards((json.data || []).map(normalizeCard));
 }
-async function searchCards(query) {
-  const key = query.trim().toLowerCase();
+async function searchCards(query, filters = {}) {
+  const name = (query || "").trim();
+  const params = new URLSearchParams();
+  if (name) params.set("fname", name);
+  if (filters.type) params.set("type", filters.type);
+  if (filters.attribute) params.set("attribute", filters.attribute);
+  if (filters.archetype && filters.archetype.trim()) params.set("archetype", filters.archetype.trim());
+  params.set("num", "20");
+  params.set("offset", "0");
+  const key = params.toString().toLowerCase();
   if (searchCache.has(key)) {
     const ids = searchCache.get(key);
     const cards = ids.map((id) => cardCache.get(String(id))).filter(Boolean);
-    if (cards.length === ids.length) return cards;
+    if (cards.length === ids.length && cards.every((c) => c.price !== undefined)) return cards;
   }
-  const cards = await fetchCardInfo(`${YGO_API}?fname=${encodeURIComponent(query.trim())}&num=20&offset=0`);
+  const cards = await fetchCardInfo(`${YGO_API}?${params.toString()}`);
   searchCache.set(key, cards.map((c) => c.id));
   saveCaches();
   return cards;
 }
+function currentFilters() {
+  return {
+    type: $("filter-type") ? $("filter-type").value : "",
+    attribute: $("filter-attribute") ? $("filter-attribute").value : "",
+    archetype: $("filter-archetype") ? $("filter-archetype").value.trim() : "",
+  };
+}
 async function fetchCardsByIds(ids) {
   const unique = [...new Set(ids.map(String))].filter((id) => /^\d+$/.test(id));
-  const missing = unique.filter((id) => !cardCache.has(id));
+  const missing = unique.filter((id) => !cardCache.has(id) || cardCache.get(id).price === undefined);
   for (let i = 0; i < missing.length; i += 20) {
     const chunk = missing.slice(i, i + 20);
     try { await fetchCardInfo(`${YGO_API}?id=${chunk.join(",")}`); }
@@ -86,6 +107,73 @@ async function fetchCardsByIds(ids) {
   }
   return unique.map((id) => cardCache.get(id)).filter(Boolean);
 }
+/* ---------------- card prices (TCGplayer via YGOPRODeck card_prices) ----------------
+   One source only: tcgplayer_price, in USD. Missing or "0.00" means no price:
+   show nothing for that card and leave it out of the deck total. */
+function cardPrice(card) {
+  const known = card && (card.price !== undefined ? card : cardCache.get(String(card.id)));
+  const p = known ? known.price : null;
+  return typeof p === "number" && p > 0 ? p : null;
+}
+function formatPrice(p) { return `$${p.toFixed(2)}`; }
+function deckPriceTotal() {
+  let total = 0, priced = 0, unpriced = 0;
+  for (const section of ["main", "extra", "side"]) {
+    for (const card of decks[section]) {
+      const p = cardPrice(cardCache.get(String(card.id)) || card);
+      if (p === null) unpriced++;
+      else { total += p; priced++; }
+    }
+  }
+  return { total, priced, unpriced };
+}
+function updateDeckPrice() {
+  const totalEl = $("deck-price-total");
+  const noteEl = $("deck-price-note");
+  if (!totalEl || !noteEl) return;
+  const { total, unpriced } = deckPriceTotal();
+  totalEl.textContent = `Deck total: ${formatPrice(total)}`;
+  noteEl.textContent = "Prices from TCGplayer via YGOPRODeck."
+    + (unpriced ? ` ${unpriced} card${unpriced === 1 ? "" : "s"} with no price ${unpriced === 1 ? "is" : "are"} not counted.` : "");
+}
+/* ---------------- saved deck (this browser) ----------------
+   Same encoding as the share link. Autosave runs through updateCounts(),
+   which every deck change already calls; it stays off until the first
+   load finishes, so opening the page never wipes the saved deck. */
+function saveDeck() {
+  if (!autosaveEnabled) return;
+  try { localStorage.setItem(DECK_SAVE_KEY, encodeDeck()); } catch { /* storage unavailable — deck still works for this visit */ }
+}
+async function restoreSavedDeck() {
+  let saved = null;
+  try { saved = localStorage.getItem(DECK_SAVE_KEY); } catch { saved = null; }
+  if (!saved) return false;
+  const parsed = decodeDeckHash(saved);
+  const total = parsed.main.length + parsed.extra.length + parsed.side.length;
+  if (!total) return false;
+  decks.main = parsed.main;
+  decks.extra = parsed.extra;
+  decks.side = parsed.side;
+  activeDeck = "main";
+  selectedCard = null;
+  renderDeck();
+  renderPreview();
+  const allIds = [...parsed.main, ...parsed.extra, ...parsed.side].map((c) => c.id);
+  await fetchCardsByIds(allIds);
+  renderDeck();
+  renderPreview();
+  return true;
+}
+async function loadInitialDeck() {
+  // A #deck= share link wins over the deck saved in this browser.
+  autosaveEnabled = true;
+  if (location.hash.startsWith("#deck=")) {
+    const loaded = await loadDeckFromHash();
+    if (loaded) return true;
+  }
+  return restoreSavedDeck();
+}
+
 /* ---------------- banlist (YGOPRODeck banlist_info — never invented) ----------------
    The API returns ban_tcg / ban_ocg as "Forbidden", "Limited" or "Semi-Limited".
    "Forbidden" is shown as "Banned". No banlist_info at all means Unlimited: say nothing. */
@@ -181,7 +269,7 @@ function addMessage(text, who = "mentor") {
   body.className = "message-body";
   const speaker = document.createElement("span");
   speaker.className = "speaker";
-  speaker.innerHTML = who === "user" ? "DUELIST <small>JUST NOW</small>" : "DUEL MENTOR <small>LOCAL</small>";
+  speaker.innerHTML = who === "user" ? "DUELIST <small>JUST NOW</small>" : "DUEL MENTOR <small>JUST NOW</small>";
   const paragraph = document.createElement("p");
   paragraph.textContent = text;
   body.append(speaker, paragraph);
@@ -243,6 +331,8 @@ function updateCounts() {
   const total = Object.values(decks).reduce((sum, cards) => sum + cards.length, 0);
   $("deck-footer-text").textContent = `${total} card${total === 1 ? "" : "s"} in deck`;
   updateBanlistWarning();
+  updateDeckPrice();
+  saveDeck();
 }
 function cardDisplayName(card) {
   return card.name || (cardCache.get(String(card.id)) || {}).name || `Card ID ${card.id}`;
@@ -277,6 +367,13 @@ function renderDeck() {
     const id = document.createElement("span");
     id.className = "card-id";
     id.textContent = card.id;
+    const rowPrice = cardPrice(knownCard || card);
+    let priceEl = null;
+    if (rowPrice !== null) {
+      priceEl = document.createElement("span");
+      priceEl.className = "card-price";
+      priceEl.textContent = formatPrice(rowPrice);
+    }
     const remove = document.createElement("button");
     remove.className = "remove-card";
     remove.type = "button";
@@ -295,7 +392,8 @@ function renderDeck() {
       renderDeck();
       renderPreview();
     });
-    item.append(number, name, id, remove);
+    if (priceEl) item.append(number, name, priceEl, id, remove);
+    else item.append(number, name, id, remove);
     list.append(item);
   });
   updateCounts();
@@ -372,6 +470,13 @@ function renderPreview() {
   if (card.def !== undefined && card.def !== null) statBits.push(`DEF ${card.def}`);
   if (card.scale) statBits.push(`Scale ${card.scale}`);
   stats.textContent = statBits.join("  ·  ");
+  const price = cardPrice(card);
+  let priceline = null;
+  if (price !== null) {
+    priceline = document.createElement("div");
+    priceline.className = "ygo-priceline";
+    priceline.textContent = `Price: ${formatPrice(price)} (TCGplayer via YGOPRODeck)`;
+  }
   const ban = banLabelFor(card);
   let banline = null;
   if (ban) {
@@ -384,8 +489,10 @@ function renderPreview() {
   const typeEl = document.createElement("span");
   typeEl.className = "ygo-type"; typeEl.textContent = card.type;
   text.append(typeEl, document.createTextNode(card.desc));
-  if (banline) frame.append(nameEl, img, stats, banline, text);
-  else frame.append(nameEl, img, stats, text);
+  frame.append(nameEl, img, stats);
+  if (priceline) frame.append(priceline);
+  if (banline) frame.append(banline);
+  frame.append(text);
   preview.append(frame);
   addRow.hidden = false;
   $("mentor-note").textContent = mentorNoteFor(card);
@@ -400,15 +507,19 @@ function setSearchStatus(text, isError = false) {
 $("card-search-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const query = $("card-search-input").value.trim();
-  if (query.length < 2) { setSearchStatus("Type at least 2 characters to search.", true); return; }
+  const filters = currentFilters();
+  const hasFilters = Boolean(filters.type || filters.attribute || filters.archetype);
+  if (query.length === 1) { setSearchStatus("Type at least 2 characters, or clear the name and search with filters only.", true); return; }
+  if (!query && !hasFilters) { setSearchStatus("Type a card name, or pick a type, attribute, or archetype filter.", true); return; }
   const resultsEl = $("card-search-results");
   resultsEl.replaceChildren();
-  setSearchStatus(`Searching YGOPRODeck for “${query}”…`);
+  const what = [query ? `“${query}”` : "", filters.type, filters.attribute, filters.archetype].filter(Boolean).join(" · ");
+  setSearchStatus(`Searching YGOPRODeck for ${what}…`);
   try {
-    const cards = await searchCards(query);
+    const cards = await searchCards(query, filters);
     setDbStatus("ok", "YGOPRODeck — Connected.");
     if (!cards.length) {
-      setSearchStatus(`No cards found for “${query}”. Check the spelling and try again.`, true);
+      setSearchStatus(`No cards found for ${what}. Check the spelling and filters, then try again.`, true);
       return;
     }
     setSearchStatus(`${cards.length} result${cards.length === 1 ? "" : "s"} — click one to preview it, then add it to a deck.`);
@@ -435,6 +546,13 @@ $("card-search-form").addEventListener("submit", async (event) => {
     setDbStatus("bad", "YGOPRODeck — unavailable right now.");
     setSearchStatus("Card database unavailable — check your connection and try again. No card data was invented.", true);
   }
+});
+
+$("clear-filters").addEventListener("click", () => {
+  $("filter-type").value = "";
+  $("filter-attribute").value = "";
+  $("filter-archetype").value = "";
+  setSearchStatus("Filters cleared. Type a card name, pick filters, or both.");
 });
 
 /* Add the previewed card to a deck — with real YGO limits */
@@ -782,10 +900,11 @@ const originalRenderDeck = renderDeck;
 renderDeck = function () { originalRenderDeck(); updateAnalytics(); };
 updateAnalytics();
 
-// A shared deck link (#deck=...) loads that deck when the page opens.
-loadDeckFromHash();
+// Opening the page: a shared deck link (#deck=...) wins; otherwise the
+// deck saved in this browser is restored.
+loadInitialDeck();
 
 // Test hooks (used by the local test script only).
 if (typeof window !== "undefined") {
-  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, normalizeCard, fetchCardsByIds, searchCards };
+  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck };
 }
