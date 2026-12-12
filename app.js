@@ -715,20 +715,80 @@ function deckExportFilename() {
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return `${slug}-${decks.main.length}main-${decks.extra.length}extra-${decks.side.length}side-${date}.ydk`;
 }
-$("export-button").addEventListener("click", () => {
+function buildYDKText() {
   const lines = ["#Created by Duel Mentor", "#tags=", "#main"];
   decks.main.forEach((card) => lines.push(card.id));
   lines.push("#extra");
   decks.extra.forEach((card) => lines.push(card.id));
   lines.push("!side");
   decks.side.forEach((card) => lines.push(card.id));
-  const blob = new Blob([lines.join("\n") + "\n"], { type: "application/octet-stream" });
+  return lines.join("\n") + "\n";
+}
+$("export-button").addEventListener("click", () => {
+  const blob = new Blob([buildYDKText()], { type: "application/octet-stream" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = deckExportFilename();
   link.click();
   URL.revokeObjectURL(url);
+});
+$("copy-ydk-button").addEventListener("click", async () => {
+  const box = $("ydk-box");
+  const area = $("ydk-text");
+  area.value = buildYDKText();
+  box.hidden = false;
+  try {
+    await navigator.clipboard.writeText(area.value);
+    $("ydk-status").textContent = "Deck copied as YDK text — paste it into YGO Omega (Import, then Clipboard YDK), or send it to a friend.";
+  } catch {
+    area.focus();
+    area.select();
+    $("ydk-status").textContent = "Copy did not work automatically — the deck text is selected, copy it yourself (long-press Copy).";
+  }
+});
+$("paste-ydk-button").addEventListener("click", async () => {
+  const box = $("ydk-box");
+  const area = $("ydk-text");
+  box.hidden = false;
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text && /#main|!side/.test(text)) {
+      area.value = text;
+      $("ydk-status").textContent = "Deck found on your clipboard — tap Load this deck.";
+      return;
+    }
+  } catch { /* clipboard read blocked — the box below still works */ }
+  area.focus();
+  $("ydk-status").textContent = "Paste the YDK text you copied from YGO Omega into the box, then tap Load this deck.";
+});
+$("load-ydk-button").addEventListener("click", async () => {
+  const parsed = parseYDK($("ydk-text").value);
+  const total = parsed.main.length + parsed.extra.length + parsed.side.length;
+  if (!total) {
+    $("ydk-status").textContent = "No cards found in that text. Copy a deck from YGO Omega (Export, then Clipboard YDK) and paste it here.";
+    return;
+  }
+  decks.main = parsed.main;
+  decks.extra = parsed.extra;
+  decks.side = parsed.side;
+  activeDeck = "main";
+  selectedCard = null;
+  document.querySelectorAll(".deck-tab").forEach((tab) => {
+    const active = tab.dataset.deck === activeDeck;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  renderDeck();
+  renderPreview();
+  addMessage(`Pasted deck loaded: ${parsed.main.length} Main, ${parsed.extra.length} Extra, ${parsed.side.length} Side Deck entries. Looking up real card names…`, "mentor");
+  const allIds = [...parsed.main, ...parsed.extra, ...parsed.side].map((c) => c.id);
+  const found = await fetchCardsByIds(allIds);
+  setDbStatus(found.length ? "ok" : "bad", found.length ? "YGOPRODeck — Connected." : "YGOPRODeck — unavailable right now.");
+  renderDeck();
+  renderPreview();
+  $("ydk-status").textContent = `Deck loaded: ${parsed.main.length} Main, ${parsed.extra.length} Extra, ${parsed.side.length} Side.`;
+  addMessage(`Card lookup finished: ${found.length} different cards matched real cards in YGOPRODeck (${allIds.length} cards in total, counting copies).${found.length < new Set(allIds).size ? " The rest stay as ID-only entries — no names were invented." : ""}`, "mentor");
 });
 
 /* ---------------- share a deck with a link (URL hash) ----------------
@@ -1091,5 +1151,5 @@ loadInitialDeck();
 
 // Test hooks (used by the local test script only).
 if (typeof window !== "undefined") {
-  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, deckExportFilename, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck, cardRoles, roleFor, setCardRole, saveRoles, applyRoleTags, ROLE_SAVE_KEY, openingAccess, analyticsMetrics, updateRoleAnalytics, updateAnalytics };
+  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, buildYDKText, deckExportFilename, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck, cardRoles, roleFor, setCardRole, saveRoles, applyRoleTags, ROLE_SAVE_KEY, openingAccess, analyticsMetrics, updateRoleAnalytics, updateAnalytics };
 }

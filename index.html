@@ -83,6 +83,8 @@
             <div class="deck-actions">
               <button class="button button-quiet" id="share-button">Share deck</button>
               <button class="button button-quiet" id="import-button">Import .ydk</button>
+              <button class="button button-quiet" id="copy-ydk-button">Copy YDK</button>
+              <button class="button button-quiet" id="paste-ydk-button">Paste YDK</button>
               <button class="button button-primary" id="export-button">Export .ydk</button>
               <input type="file" id="ydk-file" accept=".ydk,text/plain" hidden>
             </div>
@@ -110,6 +112,15 @@
               <button class="button button-primary" id="copy-link-button" type="button">Copy link</button>
             </div>
             <p class="share-status" id="share-status">Anyone who opens this link loads your exact deck.</p>
+          </div>
+
+          <div class="share-box" id="ydk-box" hidden>
+            <label for="ydk-text">DECK AS YDK TEXT — COPY IT, OR PASTE A DECK HERE</label>
+            <textarea id="ydk-text" rows="8" spellcheck="false" placeholder="#Created by YGO Omega&#10;#tags=&#10;#main&#10;89631139"></textarea>
+            <div class="share-row">
+              <button class="button button-primary" id="load-ydk-button" type="button">Load this deck</button>
+            </div>
+            <p class="share-status" id="ydk-status">Copy YDK puts your deck on the clipboard for YGO Omega. Paste YDK loads a deck you copied from Omega.</p>
           </div>
 
           <div class="deck-tabs" role="tablist" aria-label="Deck sections">

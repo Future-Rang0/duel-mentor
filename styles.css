@@ -301,6 +301,11 @@ button, input, select, textarea { touch-action: manipulation; }
   color: var(--text); background: #0a0f0a; outline: none; font-size: 11px;
 }
 .share-status { color: var(--muted); font-size: 10px; line-height: 1.6; margin: 8px 0 0; }
+#ydk-text {
+  width: 100%; box-sizing: border-box; border: 2px solid var(--gold-dim); border-radius: 4px;
+  padding: 9px 10px; color: var(--text); background: #0a0f0a; outline: none;
+  font: 11px "DM Mono", monospace; line-height: 1.5; resize: vertical; margin-bottom: 8px;
+}
 .sample-decks {
   display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
   padding: 13px 17px; border-top: 1px solid var(--line);

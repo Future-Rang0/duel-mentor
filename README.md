@@ -70,7 +70,7 @@ Each response returns the card's real `name`, `type`, `frameType`, `desc` (offic
 - Banlist check: Banned / Limited / Semi-Limited shown in Card Preview and deck lists, with a plain-language warning when a deck breaks a limit.
 - Share deck link: one button makes a link for the current deck; opening the link loads it. Copy link button included.
 - Sample decks: Dark Magician, Blue-Eyes White Dragon, and Red-Eyes Black Dragon, one tap to load.
-- Import and export `.ydk` files (numeric card IDs are preserved). Exported files are named from the deck itself — strongest archetype, Main / Extra / Side counts, and date, for example `ghostrick-40main-10extra-5side-2026-12-12.ydk` — so multiple exports stay distinguishable.
+- Import and export `.ydk` files (numeric card IDs are preserved), and copy or paste the deck as YDK text for simulators such as YGO Omega (Clipboard YDK). Exported files are named from the deck itself — strongest archetype, Main / Extra / Side counts, and date, for example `ghostrick-40main-10extra-5side-2026-12-12.ydk` — so multiple exports stay distinguishable.
 - Role tags on Main Deck cards (Starter / Extender / Interaction / Other), saved in this browser and carried in share links; sample decks load with preset tags.
 - Analytics: deck counts, unique Main Deck IDs, composition percentages, exact hypergeometric probability for opening at least one selected card in a five-card hand, and role calculations from your tags — Starter / Extender / Interaction access, no-starter opening (dead-hand risk), interaction density, and key Starter — each defined in plain language on the page, with prompts instead of numbers when a role is untagged.
 - Responsive layouts for wide screens and narrow touch screens.
