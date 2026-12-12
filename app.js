@@ -681,7 +681,7 @@ $("ydk-file").addEventListener("change", async (event) => {
     setDbStatus(found.length ? "ok" : "bad", found.length ? "YGOPRODeck — Connected." : "YGOPRODeck — unavailable right now.");
     renderDeck();
     renderPreview();
-    addMessage(`Card lookup finished: ${found.length} of ${allIds.length} IDs matched real cards in YGOPRODeck.${found.length < allIds.length ? " The rest stay as ID-only entries — no names were invented." : ""}`, "mentor");
+    addMessage(`Card lookup finished: ${found.length} different cards matched real cards in YGOPRODeck (${allIds.length} cards in total, counting copies).${found.length < new Set(allIds).size ? " The rest stay as ID-only entries — no names were invented." : ""}`, "mentor");
   } catch {
     addMessage("I couldn't read that file. Please check that it is a valid YDK text file.", "mentor");
   }
@@ -783,7 +783,7 @@ async function loadDeckFromHash() {
   const found = await fetchCardsByIds(allIds);
   renderDeck();
   renderPreview();
-  setSearchStatus(`Loaded a shared deck: ${parsed.main.length} Main, ${parsed.extra.length} Extra, ${parsed.side.length} Side — ${found.length} of ${allIds.length} cards matched real cards.`);
+  setSearchStatus(`Loaded a shared deck: ${parsed.main.length} Main, ${parsed.extra.length} Extra, ${parsed.side.length} Side — ${found.length} different cards matched to real cards (${allIds.length} cards in total, counting copies).`);
   return true;
 }
 $("share-button").addEventListener("click", () => {
@@ -883,7 +883,7 @@ async function loadSampleDeck(key) {
   renderDeck();
   renderPreview();
   const problems = checkDeckBanlist();
-  addMessage(`Sample deck ready: ${found.length} of ${allIds.length} IDs matched real cards in YGOPRODeck.${problems.length ? ` Banlist warning: ${problems.map((p) => p.card.name).join(", ")} — see the warning above your deck.` : " No banlist warnings."}`, "mentor");
+  addMessage(`Sample deck ready: ${found.length} different cards matched real cards in YGOPRODeck (${allIds.length} cards in total, counting copies).${problems.length ? ` Banlist warning: ${problems.map((p) => p.card.name).join(", ")} — see the warning above your deck.` : " No banlist warnings."}`, "mentor");
   return true;
 }
 document.querySelectorAll("[data-sample]").forEach((btn) => {
