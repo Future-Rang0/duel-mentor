@@ -11,7 +11,42 @@ const YGO_API = "https://db.ygoprodeck.com/api/v7/cardinfo.php";
 const CARD_CACHE_KEY = "duel-mentor-card-cache-v1";
 const SEARCH_CACHE_KEY = "duel-mentor-search-cache-v1";
 const DECK_SAVE_KEY = "duel-mentor-saved-deck-v1";
+const ROLE_SAVE_KEY = "duel-mentor-card-roles-v1";
 let autosaveEnabled = false;
+
+/* ---------------- card roles (your tags, per card ID) ----------------
+   Starter / Extender / Interaction / Other. Every copy of a tagged card
+   counts in Analytics. Tags persist in this browser alongside the saved
+   deck, and ride along in share links when present. */
+const CARD_ROLES = ["other", "starter", "extender", "interaction"];
+const ROLE_LABELS = { other: "Other", starter: "Starter", extender: "Extender", interaction: "Interaction" };
+let cardRoles = new Map();
+try {
+  const savedRoles = JSON.parse(localStorage.getItem(ROLE_SAVE_KEY) || "{}");
+  for (const [id, role] of Object.entries(savedRoles)) {
+    if (CARD_ROLES.includes(role) && role !== "other") cardRoles.set(String(id), role);
+  }
+} catch { cardRoles = new Map(); }
+function roleFor(id) { return cardRoles.get(String(id)) || "other"; }
+function saveRoles() {
+  try { localStorage.setItem(ROLE_SAVE_KEY, JSON.stringify(Object.fromEntries(cardRoles))); } catch { /* storage unavailable — tags still work for this visit */ }
+}
+function setCardRole(id, role) {
+  const key = String(id);
+  if (!CARD_ROLES.includes(role) || role === "other") cardRoles.delete(key);
+  else cardRoles.set(key, role);
+  saveRoles();
+  document.querySelectorAll(`select[data-role-id="${key}"]`).forEach((sel) => { sel.value = roleFor(key); });
+  updateAnalytics();
+}
+function applyRoleTags(tags) {
+  if (!tags || !Object.keys(tags).length) return;
+  cardRoles = new Map();
+  for (const [id, role] of Object.entries(tags)) {
+    if (CARD_ROLES.includes(role) && role !== "other") cardRoles.set(String(id), role);
+  }
+  saveRoles();
+}
 
 const decks = { main: [], extra: [], side: [] };
 let activeDeck = "main";
@@ -143,6 +178,7 @@ function updateDeckPrice() {
 function saveDeck() {
   if (!autosaveEnabled) return;
   try { localStorage.setItem(DECK_SAVE_KEY, encodeDeck()); } catch { /* storage unavailable — deck still works for this visit */ }
+  saveRoles();
 }
 async function restoreSavedDeck() {
   let saved = null;
@@ -151,6 +187,7 @@ async function restoreSavedDeck() {
   const parsed = decodeDeckHash(saved);
   const total = parsed.main.length + parsed.extra.length + parsed.side.length;
   if (!total) return false;
+  applyRoleTags(parsed.roles);
   decks.main = parsed.main;
   decks.extra = parsed.extra;
   decks.side = parsed.side;
@@ -392,8 +429,29 @@ function renderDeck() {
       renderDeck();
       renderPreview();
     });
-    if (priceEl) item.append(number, name, priceEl, id, remove);
-    else item.append(number, name, id, remove);
+    let roleSelect = null;
+    if (activeDeck === "main") {
+      roleSelect = document.createElement("select");
+      roleSelect.className = "role-select";
+      roleSelect.dataset.roleId = String(card.id);
+      roleSelect.setAttribute("aria-label", `Role for ${cardDisplayName(card)}`);
+      for (const role of CARD_ROLES) {
+        const option = document.createElement("option");
+        option.value = role;
+        option.textContent = ROLE_LABELS[role];
+        roleSelect.append(option);
+      }
+      roleSelect.value = roleFor(card.id);
+      roleSelect.addEventListener("click", (event) => event.stopPropagation());
+      roleSelect.addEventListener("change", (event) => {
+        event.stopPropagation();
+        setCardRole(card.id, roleSelect.value);
+      });
+    }
+    if (priceEl) item.append(number, name, priceEl, id);
+    else item.append(number, name, id);
+    if (roleSelect) item.append(roleSelect);
+    item.append(remove);
     list.append(item);
   });
   updateCounts();
@@ -668,15 +726,32 @@ function encodeDeck() {
     for (const c of cards) counts.set(String(c.id), (counts.get(String(c.id)) || 0) + 1);
     return [...counts.entries()].map(([id, n]) => (n > 1 ? `${id}x${n}` : id)).join(",");
   };
-  return `m=${encodeSection(decks.main)};e=${encodeSection(decks.extra)};s=${encodeSection(decks.side)}`;
+  const mainIds = new Set(decks.main.map((c) => String(c.id)));
+  const roleCode = { starter: "s", extender: "x", interaction: "i" };
+  const tagged = [...cardRoles.entries()]
+    .filter(([id, role]) => mainIds.has(id) && roleCode[role])
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([id, role]) => `${id}:${roleCode[role]}`);
+  const rolesPart = tagged.length ? `;r=${tagged.join(",")}` : "";
+  return `m=${encodeSection(decks.main)};e=${encodeSection(decks.extra)};s=${encodeSection(decks.side)}${rolesPart}`;
 }
 function decodeDeckHash(hash) {
-  const result = { main: [], extra: [], side: [] };
+  const result = { main: [], extra: [], side: [], roles: {} };
   const body = hash.startsWith("#deck=") ? hash.slice(6) : hash;
   if (!body) return result;
   const keyMap = { m: "main", e: "extra", s: "side" };
+  const roleFromCode = { s: "starter", x: "extender", i: "interaction" };
   for (const part of body.split(";")) {
-    const [key, value] = part.split("=");
+    const eq = part.indexOf("=");
+    const key = eq === -1 ? part : part.slice(0, eq);
+    const value = eq === -1 ? undefined : part.slice(eq + 1);
+    if (key === "r" && value) {
+      for (const entry of value.split(",").filter(Boolean)) {
+        const match = entry.match(/^(\d+):([sxi])$/);
+        if (match) result.roles[match[1]] = roleFromCode[match[2]];
+      }
+      continue;
+    }
     const section = keyMap[key];
     if (!section || value === undefined) continue;
     for (const entry of value.split(",").filter(Boolean)) {
@@ -696,6 +771,7 @@ async function loadDeckFromHash() {
   const parsed = decodeDeckHash(location.hash);
   const total = parsed.main.length + parsed.extra.length + parsed.side.length;
   if (!total) return false;
+  applyRoleTags(parsed.roles);
   decks.main = parsed.main;
   decks.extra = parsed.extra;
   decks.side = parsed.side;
@@ -745,18 +821,36 @@ const SAMPLE_DECKS = {
     main: [[46986414,3],[38033121,2],[7084129,3],[71696014,2],[35191415,2],[30603688,2],[7198399,1],[20747792,1],[34318086,1],[71703785,2],[82627406,1],[2314238,1],[99789342,1],[47222536,3],[73616671,2],[63391643,1],[41735184,2],[23020408,2],[53129443,1],[83764719,1],[48680970,3],[7922915,3]],
     extra: [[41721210,2],[43892408,1],[96471335,2],[85551711,1],[2857636,1],[38342335,1]],
     side: [[10045474,2],[40605147,1],[14532163,1],[97268402,1]],
+    // Preset tags: Magician's Rod and Dark Magical Circle search on
+    // summon/activation (Starter); Apprentice Illusion Magician, Magician of
+    // Dark Illusion and Monster Reborn extend plays (Extender); Dark Magic
+    // Attack, Thousand Knives and Dark Hole remove opposing cards (Interaction).
+    roles: { 7084129: "starter", 47222536: "starter", 30603688: "extender", 35191415: "extender", 83764719: "extender", 2314238: "interaction", 63391643: "interaction", 53129443: "interaction" },
   },
   "blue-eyes": {
     name: "Blue-Eyes White Dragon",
     main: [[89631139,3],[38517737,3],[8240199,3],[88241506,2],[71039903,3],[79814787,3],[45467446,2],[64202399,1],[38120068,3],[39701395,2],[48800175,2],[6853254,2],[87025064,2],[41620959,2],[50371210,1],[93437091,1],[62089826,2],[56920308,2],[10045474,1]],
     extra: [[59822133,2],[40908371,2],[2129638,2],[23995346,1],[63767246,1],[18963306,1],[24361622,1]],
     side: [[14558127,2],[27204311,1],[24299458,1],[54693926,1]],
+    // Preset tags: Sage with Eyes of Blue, The Melody of Awakening Dragon,
+    // Dragon Shrine and Bingo Machine, Go!!! search or set up the Graveyard
+    // (Starter); Return of the Dragon Lords and Silver's Cry revive Dragons
+    // (Extender); Dragon Spirit of White banishes a Spell/Trap on summon and
+    // Infinite Impermanence negates a monster (Interaction).
+    roles: { 8240199: "starter", 48800175: "starter", 41620959: "starter", 93437091: "starter", 6853254: "extender", 87025064: "extender", 45467446: "interaction", 10045474: "interaction" },
   },
   "red-eyes": {
     name: "Red-Eyes Black Dragon",
     main: [[74677422,3],[18491580,2],[58257569,2],[66574418,3],[93969023,2],[53485634,2],[88264978,1],[97268402,3],[14558127,2],[92353449,3],[6172122,3],[32566831,2],[1475311,1],[53129443,1],[83764719,1],[14532163,1],[5318639,1],[38120068,1],[44397496,3],[41420027,1],[40605147,2]],
     extra: [[44405066,2],[21140872,2],[30086349,2],[2857636,1],[38342335,1]],
     side: [[10045474,2],[24299458,1],[15693423,1],[54693926,1]],
+    // Preset tags: The Black Stone of Legend, Red-Eyes Insight and Red-Eyes
+    // Fusion start plays from the Deck (Starter); Monster Reborn, Red-Eyes
+    // Spirit and Red-Eyes Darkness Metal Dragon revive or extend (Extender);
+    // Effect Veiler, Ash Blossom, Solemn Judgment, Solemn Strike, Lightning
+    // Storm, Mystical Space Typhoon and Dark Hole answer opposing cards
+    // (Interaction).
+    roles: { 66574418: "starter", 92353449: "starter", 6172122: "starter", 83764719: "extender", 44397496: "extender", 88264978: "extender", 97268402: "interaction", 14558127: "interaction", 41420027: "interaction", 40605147: "interaction", 14532163: "interaction", 5318639: "interaction", 53129443: "interaction" },
   },
 };
 async function loadSampleDeck(key) {
@@ -768,6 +862,12 @@ async function loadSampleDeck(key) {
   decks.main = expandDeck(sample.main);
   decks.extra = expandDeck(sample.extra);
   decks.side = expandDeck(sample.side);
+  // Preset role tags for this sample; every other Main Deck card is Other.
+  cardRoles = new Map();
+  for (const [id, role] of Object.entries(sample.roles || {})) {
+    if (CARD_ROLES.includes(role) && role !== "other") cardRoles.set(String(id), role);
+  }
+  saveRoles();
   activeDeck = "main";
   selectedCard = null;
   document.querySelectorAll(".deck-tab").forEach((tab) => {
@@ -826,7 +926,98 @@ function combinations(n, r) {
   return value;
 }
 
+/* Exact hypergeometric chance of opening at least 1 of k tagged copies
+   in a 5-card hand from an n-card Main Deck. */
+function openingAccess(n, k, handSize = 5) {
+  if (!n || k <= 0) return 0;
+  const hand = Math.min(handSize, n);
+  if (k >= n) return 1;
+  return 1 - combinations(n - k, hand) / combinations(n, hand);
+}
+function roleCounts() {
+  const counts = { starter: 0, extender: 0, interaction: 0, other: 0 };
+  const byId = new Map();
+  for (const card of decks.main) {
+    const role = roleFor(card.id);
+    counts[role]++;
+    const key = String(card.id);
+    if (!byId.has(key)) byId.set(key, { id: key, role, copies: 0 });
+    byId.get(key).copies++;
+  }
+  return { counts, byId };
+}
+function analyticsMetrics() {
+  const n = decks.main.length;
+  const { counts, byId } = roleCounts();
+  const starters = [...byId.values()].filter((e) => e.role === "starter")
+    .sort((a, b) => b.copies - a.copies || a.id.localeCompare(b.id));
+  const key = starters[0] || null;
+  return {
+    mainSize: n,
+    counts,
+    starterAccess: counts.starter ? openingAccess(n, counts.starter) : null,
+    extenderAccess: counts.extender ? openingAccess(n, counts.extender) : null,
+    interactionAccess: counts.interaction ? openingAccess(n, counts.interaction) : null,
+    noStarter: counts.starter ? 1 - openingAccess(n, counts.starter) : null,
+    interactionDensity: n && counts.interaction ? counts.interaction / n : null,
+    keyStarter: key ? {
+      id: key.id,
+      name: cardDisplayName({ id: key.id }),
+      copies: key.copies,
+      access: openingAccess(n, key.copies),
+      shareOfStarters: counts.starter ? key.copies / counts.starter : null,
+    } : null,
+  };
+}
+function setRoleMetric(valueId, detailId, value, detail) {
+  const valueEl = $(valueId);
+  const detailEl = $(detailId);
+  if (valueEl) valueEl.textContent = value;
+  if (detailEl) detailEl.textContent = detail;
+}
+function updateRoleAnalytics() {
+  const m = analyticsMetrics();
+  const n = m.mainSize;
+  const pct = (v) => `${(v * 100).toFixed(2)}%`;
+  if (!n) {
+    const prompt = "Load a Main Deck, then tag its cards in Deck Builder.";
+    setRoleMetric("analytics-starter", "analytics-starter-detail", "—", prompt);
+    setRoleMetric("analytics-extender", "analytics-extender-detail", "—", prompt);
+    setRoleMetric("analytics-interaction", "analytics-interaction-detail", "—", prompt);
+    setRoleMetric("analytics-dead", "analytics-dead-detail", "—", prompt);
+    setRoleMetric("analytics-interaction-density", "analytics-interaction-density-detail", "—", prompt);
+    setRoleMetric("analytics-key-card", "analytics-key-card-detail", "—", "No Starter tagged yet. Load a Main Deck and tag a card as Starter in Deck Builder.");
+    return;
+  }
+  const hand = Math.min(5, n);
+  const roleLine = (role, access) => access === null
+    ? ["—", `No ${ROLE_LABELS[role]} tagged yet. Tag Main Deck cards as ${ROLE_LABELS[role]} in Deck Builder.`]
+    : [pct(access), `${m.counts[role]} ${ROLE_LABELS[role]} cop${m.counts[role] === 1 ? "y" : "ies"} in ${n} Main Deck cards, ${hand}-card opening hand.`];
+  setRoleMetric("analytics-starter", "analytics-starter-detail", ...roleLine("starter", m.starterAccess));
+  setRoleMetric("analytics-extender", "analytics-extender-detail", ...roleLine("extender", m.extenderAccess));
+  setRoleMetric("analytics-interaction", "analytics-interaction-detail", ...roleLine("interaction", m.interactionAccess));
+  if (m.noStarter === null) {
+    setRoleMetric("analytics-dead", "analytics-dead-detail", "—", "No Starter tagged yet. Tag Main Deck cards as Starter in Deck Builder.");
+  } else {
+    setRoleMetric("analytics-dead", "analytics-dead-detail", pct(m.noStarter),
+      `${n - m.counts.starter} of ${n} Main Deck cards are not tagged Starter, ${hand}-card opening hand.`);
+  }
+  if (m.interactionDensity === null) {
+    setRoleMetric("analytics-interaction-density", "analytics-interaction-density-detail", "—", "No Interaction tagged yet. Tag Main Deck cards as Interaction in Deck Builder.");
+  } else {
+    setRoleMetric("analytics-interaction-density", "analytics-interaction-density-detail", pct(m.interactionDensity),
+      `${m.counts.interaction} Interaction cop${m.counts.interaction === 1 ? "y" : "ies"} divided by ${n} Main Deck cards.`);
+  }
+  if (!m.keyStarter) {
+    setRoleMetric("analytics-key-card", "analytics-key-card-detail", "—", "No Starter tagged yet. Tag a Main Deck card as Starter in Deck Builder.");
+  } else {
+    setRoleMetric("analytics-key-card", "analytics-key-card-detail", pct(m.keyStarter.access),
+      `${m.keyStarter.name}: ${m.keyStarter.copies} cop${m.keyStarter.copies === 1 ? "y" : "ies"}, ${pct(m.keyStarter.shareOfStarters)} of your ${m.counts.starter} Starter copies. The percentage shown is the chance of opening at least 1 copy.`);
+  }
+}
+
 function updateAnalytics() {
+  updateRoleAnalytics();
   const main = decks.main;
   const total = main.length + decks.extra.length + decks.side.length;
   $('analytics-main').textContent = main.length;
@@ -867,7 +1058,7 @@ function calculateOpeningAccess() {
   const k = decks.main.filter((card) => card.id === id).length;
   if (!id || !n) return;
   const hand = Math.min(5, n);
-  const probability = 1 - combinations(n - k, hand) / combinations(n, hand);
+  const probability = openingAccess(n, k);
   $('prob-result').textContent = `${(probability * 100).toFixed(2)}%`;
   const name = (cardCache.get(String(id)) || {}).name;
   $('prob-detail').textContent = `At least 1 of ${k} copies${name ? ` of ${name}` : ""} in a ${hand}-card opening hand from ${n} Main Deck cards.`;
@@ -886,5 +1077,5 @@ loadInitialDeck();
 
 // Test hooks (used by the local test script only).
 if (typeof window !== "undefined") {
-  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck };
+  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck, cardRoles, roleFor, setCardRole, saveRoles, applyRoleTags, ROLE_SAVE_KEY, openingAccess, analyticsMetrics, updateRoleAnalytics, updateAnalytics };
 }

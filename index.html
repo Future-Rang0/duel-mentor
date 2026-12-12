@@ -118,6 +118,8 @@
             <button class="deck-tab" data-deck="side" role="tab" aria-selected="false">Side Deck <span id="side-tab-count">0</span></button>
           </div>
 
+          <p class="role-hint">Tag each Main Deck card as Starter, Extender, Interaction, or Other. Analytics uses your tags to calculate opening-hand chances. Tags are saved in this browser.</p>
+
           <div class="deck-content">
             <div class="empty-state" id="deck-empty">
               <div class="empty-icon">◇</div>
@@ -215,6 +217,20 @@
           <article class="metric-card"><span>UNIQUE MAIN IDS</span><strong id="analytics-unique">0</strong><small>Distinct numeric card IDs</small></article>
         </div>
         <div class="tool-grid">
+          <article class="tool-card"><div class="tool-card-heading"><div><span class="eyebrow">ROLE ACCESS</span><h3>Opening hand by role</h3></div><span class="tool-symbol">％</span></div>
+            <p>Each chance is for a random 5-card opening hand from your Main Deck, calculated exactly from the cards you tagged in Deck Builder. It does not model draw effects or game actions.</p>
+            <div class="role-metric"><div><strong>Starter access</strong><small>Chance of opening at least 1 card tagged Starter.</small><small id="analytics-starter-detail">Tag Main Deck cards as Starter in Deck Builder.</small></div><b id="analytics-starter">—</b></div>
+            <div class="role-metric"><div><strong>Extender access</strong><small>Chance of opening at least 1 card tagged Extender.</small><small id="analytics-extender-detail">Tag Main Deck cards as Extender in Deck Builder.</small></div><b id="analytics-extender">—</b></div>
+            <div class="role-metric"><div><strong>Interaction access</strong><small>Chance of opening at least 1 card tagged Interaction.</small><small id="analytics-interaction-detail">Tag Main Deck cards as Interaction in Deck Builder.</small></div><b id="analytics-interaction">—</b></div>
+            <div class="role-metric"><div><strong>No-starter opening (dead-hand risk)</strong><small>Chance of opening no Starter. This only measures opening without a tagged Starter; it does not measure full combo failure.</small><small id="analytics-dead-detail">Tag Main Deck cards as Starter in Deck Builder.</small></div><b id="analytics-dead">—</b></div>
+          </article>
+          <article class="tool-card"><div class="tool-card-heading"><div><span class="eyebrow">ROLE STRUCTURE</span><h3>Interaction and key card</h3></div><span class="tool-symbol">▥</span></div>
+            <div class="role-metric"><div><strong>Interaction density</strong><small>Cards tagged Interaction divided by Main Deck size.</small><small id="analytics-interaction-density-detail">Tag Main Deck cards as Interaction in Deck Builder.</small></div><b id="analytics-interaction-density">—</b></div>
+            <div class="role-metric"><div><strong>Key Starter</strong><small>Your most-copied card tagged Starter, its chance of being opened, and its share of all Starter copies.</small><small id="analytics-key-card-detail">No Starter tagged yet. Tag a Main Deck card as Starter in Deck Builder.</small></div><b id="analytics-key-card">—</b></div>
+            <p class="fine-print">Roles are your tags, per card: every copy of a tagged card counts. Change a tag in Deck Builder and these numbers update straight away.</p>
+          </article>
+        </div>
+        <div class="tool-grid">
           <article class="tool-card"><div class="tool-card-heading"><div><span class="eyebrow">PROBABILITY TOOL</span><h3>Opening-hand access</h3></div><span class="tool-symbol">％</span></div>
             <p>Calculate the chance of opening at least one copy of a selected card ID, assuming a uniformly random 5-card hand.</p>
             <label for="prob-card">Card ID in Main Deck</label><select id="prob-card"><option value="">Load a deck first</option></select>
@@ -228,7 +244,7 @@
             <p class="fine-print" id="composition-note">Import a YDK file or add cards to see deck composition.</p>
           </article>
         </div>
-        <div class="integrity-note"><strong>What this dashboard does not claim:</strong> starter access, matchup strength, recovery, or hand-trap resilience. Card names, types and stats shown here now come from the YGOPRODeck database when a card has been looked up; cards imported by ID only, before a lookup, are still counted by ID alone.</div>
+        <div class="integrity-note"><strong>How to read this dashboard:</strong> role chances come only from your Starter, Extender and Interaction tags and a random 5-card opening hand. They do not model draw effects, matchup strength, recovery, hand-trap resilience, or whether a combo is legal. Card names, types and stats shown here come from the YGOPRODeck database when a card has been looked up; cards imported by ID only, before a lookup, are still counted by ID alone.</div>
       </section>
 
 
