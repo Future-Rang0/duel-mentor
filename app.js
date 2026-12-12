@@ -722,7 +722,7 @@ $("export-button").addEventListener("click", () => {
   decks.extra.forEach((card) => lines.push(card.id));
   lines.push("!side");
   decks.side.forEach((card) => lines.push(card.id));
-  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/plain" });
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "application/octet-stream" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
