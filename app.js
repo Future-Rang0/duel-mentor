@@ -701,6 +701,20 @@ function parseYDK(text) {
   return result;
 }
 
+function deckExportFilename() {
+  const arch = {};
+  for (const card of [...decks.main, ...decks.extra, ...decks.side]) {
+    const known = cardCache.get(String(card.id));
+    if (known && known.archetype) arch[known.archetype] = (arch[known.archetype] || 0) + 1;
+  }
+  const topArch = Object.entries(arch).sort((a, b) => b[1] - a[1])[0];
+  const slug = topArch
+    ? topArch[0].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    : "duel-mentor-deck";
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return `${slug}-${decks.main.length}main-${decks.extra.length}extra-${decks.side.length}side-${date}.ydk`;
+}
 $("export-button").addEventListener("click", () => {
   const lines = ["#created by Duel Mentor", "#main"];
   decks.main.forEach((card) => lines.push(card.id));
@@ -712,7 +726,7 @@ $("export-button").addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "duel-mentor-deck.ydk";
+  link.download = deckExportFilename();
   link.click();
   URL.revokeObjectURL(url);
 });
@@ -1077,5 +1091,5 @@ loadInitialDeck();
 
 // Test hooks (used by the local test script only).
 if (typeof window !== "undefined") {
-  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck, cardRoles, roleFor, setCardRole, saveRoles, applyRoleTags, ROLE_SAVE_KEY, openingAccess, analyticsMetrics, updateRoleAnalytics, updateAnalytics };
+  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, deckExportFilename, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck, cardRoles, roleFor, setCardRole, saveRoles, applyRoleTags, ROLE_SAVE_KEY, openingAccess, analyticsMetrics, updateRoleAnalytics, updateAnalytics };
 }
