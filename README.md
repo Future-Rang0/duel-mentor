@@ -70,8 +70,6 @@ Each response returns the card's real `name`, `type`, `frameType`, `desc` (offic
 - Sample decks: Dark Magician, Blue-Eyes White Dragon, and Red-Eyes Black Dragon, one tap to load.
 - Import and export `.ydk` files (numeric card IDs are preserved).
 - Analytics: deck counts, unique Main Deck IDs, composition percentages, and exact hypergeometric probability for opening at least one selected card in a five-card hand — labelled with real card names when known.
-- Combo Lab notebook for recording a proposed line, starting conditions, intended outcome, and a possible interruption to investigate.
-- What If? sandbox for hypothetical one-copy additions/removals and deck-size comparisons without changing the actual deck.
 - Responsive layouts for wide screens and narrow touch screens.
 - Mobile workspace navigation can be horizontally scrolled rather than squeezing all tabs into a cramped row.
 

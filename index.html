@@ -19,7 +19,7 @@
         <span>DUEL<span class="brand-light">MENTOR</span></span>
       </a>
       <div class="topbar-right">
-        <span class="status"><i></i> DECK BUILDER · ANALYTICS · COMBO LAB</span>
+        <span class="status"><i></i> DECK BUILDER · ANALYTICS</span>
         <button class="button button-quiet" id="new-session">＋ New session</button>
       </div>
     </header>
@@ -34,8 +34,6 @@
       <nav class="workspace-nav" aria-label="Duel Mentor workspaces">
         <button class="workspace-tab active" data-view="builder">01&nbsp; Deck Builder</button>
         <button class="workspace-tab" data-view="analytics">02&nbsp; Analytics</button>
-        <button class="workspace-tab" data-view="combo">03&nbsp; Combo Lab</button>
-        <button class="workspace-tab" data-view="whatif">04&nbsp; What If?</button>
       </nav>
 
       <section class="workspace view-panel" id="view-builder">
@@ -230,37 +228,9 @@
             <p class="fine-print" id="composition-note">Import a YDK file or add cards to see deck composition.</p>
           </article>
         </div>
-        <div class="integrity-note"><strong>What this dashboard does not claim:</strong> combo consistency, starter access, matchup strength, recovery, or hand-trap resilience. Card names, types and stats shown here now come from the YGOPRODeck database when a card has been looked up; cards imported by ID only, before a lookup, are still counted by ID alone.</div>
+        <div class="integrity-note"><strong>What this dashboard does not claim:</strong> starter access, matchup strength, recovery, or hand-trap resilience. Card names, types and stats shown here now come from the YGOPRODeck database when a card has been looked up; cards imported by ID only, before a lookup, are still counted by ID alone.</div>
       </section>
 
-      <section class="view-panel tool-view" id="view-combo" hidden>
-        <div class="tool-heading"><div><span class="eyebrow">03 / INTERACTION WORKBENCH</span><h2>Combo Laboratory</h2><p>Map a proposed line, record its conditions, and identify the questions a rules engine must verify.</p></div><span class="live-pill">MANUAL WORKSPACE</span></div>
-        <div class="combo-layout">
-          <article class="tool-card combo-input-card"><span class="eyebrow">YOUR PROPOSED LINE</span><h3>Describe the combo</h3>
-            <label for="combo-cards">Cards and starting conditions</label><textarea id="combo-cards" rows="5" placeholder="Example: Card A in hand, Card B already in the GY, going first..."></textarea>
-            <label for="combo-goal">Intended end board / outcome</label><input id="combo-goal" type="text" placeholder="What are you trying to end on?">
-            <label for="combo-interrupt">Possible interruption to test</label><input id="combo-interrupt" type="text" placeholder="e.g. negate the first effect, remove the key monster...">
-            <button class="button button-primary" id="save-combo">Save line to this session</button>
-          </article>
-          <article class="tool-card combo-report"><span class="eyebrow">LINE NOTEBOOK</span><h3 id="combo-report-title">No combo line saved</h3><p id="combo-report-text">Add a proposed line to keep its assumptions and interruption questions together.</p>
-            <div class="verification-list"><div><span class="verification-mark pending">?</span><div><strong>Card text and rulings</strong><small>Check the card's real text in Card Preview (YGOPRODeck). Rulings are not included in that API.</small></div></div><div><span class="verification-mark pending">?</span><div><strong>Summon / activation legality</strong><small>Not verified. Rules engine not connected.</small></div></div><div><span class="verification-mark pending">?</span><div><strong>Opponent interaction and recovery</strong><small>Not simulated.</small></div></div></div>
-            <div class="integrity-note">Saving a line records your notes only. It does not validate the combo or imply that the interaction is legal.</div>
-          </article>
-        </div>
-      </section>
-
-      <section class="view-panel tool-view" id="view-whatif" hidden>
-        <div class="tool-heading"><div><span class="eyebrow">04 / STRATEGY COMPARISON</span><h2>What If?</h2><p>Explore structural changes before committing them to your deck.</p></div><span class="live-pill">SANDBOX</span></div>
-        <div class="whatif-layout">
-          <article class="tool-card"><span class="eyebrow">PROPOSE A CHANGE</span><h3>Test a card-count adjustment</h3>
-            <p>This sandbox compares deck size and copy counts only. It does not recommend cards or evaluate strategic synergy.</p>
-            <label for="whatif-id">Numeric card ID</label><input id="whatif-id" inputmode="numeric" pattern="[0-9]*" placeholder="Enter a card ID">
-            <label for="whatif-action">Change</label><select id="whatif-action"><option value="add">Add 1 copy to Main Deck</option><option value="remove">Remove 1 copy from Main Deck</option></select>
-            <button class="button button-primary" id="run-whatif">Compare scenario</button>
-          </article>
-          <article class="tool-card"><span class="eyebrow">BEFORE / AFTER</span><h3>Structural impact</h3><div id="whatif-result" class="whatif-result">Enter a numeric card ID and run a scenario. Your actual deck will not be changed.</div></article>
-        </div>
-      </section>
 
       <footer class="page-footer">DUEL MENTOR <span>·</span> An independent deck-building assistant concept. Not affiliated with or endorsed by Konami.</footer>
     </main>

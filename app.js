@@ -812,7 +812,7 @@ const workspaceTabs = document.querySelectorAll('.workspace-tab');
 workspaceTabs.forEach((tab) => tab.addEventListener('click', () => {
   const target = tab.dataset.view;
   workspaceTabs.forEach((item) => item.classList.toggle('active', item === tab));
-  ['builder', 'analytics', 'combo', 'whatif'].forEach((view) => {
+  ['builder', 'analytics'].forEach((view) => {
     $(`view-${view}`).hidden = view !== target;
   });
   if (target === 'analytics') updateAnalytics();
@@ -874,26 +874,6 @@ function calculateOpeningAccess() {
 }
 $('prob-card').addEventListener('change', calculateOpeningAccess);
 
-$('save-combo').addEventListener('click', () => {
-  const cards = $('combo-cards').value.trim();
-  const goal = $('combo-goal').value.trim();
-  const interruption = $('combo-interrupt').value.trim();
-  if (!cards && !goal) { $('combo-cards').focus(); return; }
-  $('combo-report-title').textContent = goal || 'Untitled combo line';
-  $('combo-report-text').textContent = `Starting cards / conditions: ${cards || 'Not specified.'} Possible interruption: ${interruption || 'Not specified.'}`;
-});
-
-$('run-whatif').addEventListener('click', () => {
-  const id = $('whatif-id').value.trim();
-  if (!/^\d+$/.test(id)) { $('whatif-result').textContent = 'Enter a numeric card ID. No changes have been made.'; return; }
-  const before = decks.main.filter((card) => card.id === id).length;
-  const adding = $('whatif-action').value === 'add';
-  if (!adding && before === 0) { $('whatif-result').textContent = `Card ID ${id} is not present in the current Main Deck, so one copy cannot be removed.`; return; }
-  const after = before + (adding ? 1 : -1);
-  const sizeAfter = decks.main.length + (adding ? 1 : -1);
-  const name = (cardCache.get(String(id)) || {}).name;
-  $('whatif-result').innerHTML = `<strong>Scenario only · actual deck unchanged</strong><br>${name ? `${name} (ID ${id})` : `Card ID ${id}`}: ${before} → ${after} copies<br>Main Deck size: ${decks.main.length} → ${sizeAfter} cards<br><br>${adding ? 'One hypothetical copy is added.' : 'One hypothetical copy is removed.'} This comparison does not assess legality, card limits, synergy, or strategic value.`;
-});
 
 // Refresh the dashboard whenever deck contents change.
 const originalRenderDeck = renderDeck;
