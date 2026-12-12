@@ -716,7 +716,7 @@ function deckExportFilename() {
   return `${slug}-${decks.main.length}main-${decks.extra.length}extra-${decks.side.length}side-${date}.ydk`;
 }
 $("export-button").addEventListener("click", () => {
-  const lines = ["#created by Duel Mentor", "#main"];
+  const lines = ["#Created by Duel Mentor", "#tags=", "#main"];
   decks.main.forEach((card) => lines.push(card.id));
   lines.push("#extra");
   decks.extra.forEach((card) => lines.push(card.id));
