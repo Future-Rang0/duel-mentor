@@ -23,6 +23,12 @@ This is a static front-end site. It requires no Node.js, npm, build step, or API
 
 **Real deck rules when adding cards.** Max 3 copies of a card across all sections, Main Deck max 60, Extra Deck max 15, Side Deck max 15. Extra Deck monsters can only go in the Extra Deck; other cards cannot.
 
+**Banlist check.** Card Preview and deck lists now show the banlist status from the YGOPRODeck data for each card: Banned, Limited (max 1 copy), or Semi-Limited (max 2 copies). Cards with no banlist entry are Unlimited and show nothing. If a deck holds a banned card or more copies than allowed, a warning appears above the deck list naming each problem card and what to change.
+
+**Share a deck with a link.** The Share deck button makes a link for the current deck — Main, Extra and Side card IDs are carried in the link itself (`#deck=...`), so opening the link loads that exact deck. The Copy link button copies the link for sending. No account or sign-in is needed.
+
+**Sample decks.** Three decks load in one tap from the buttons under the deck list: Dark Magician (40 Main / 8 Extra / 5 Side), Blue-Eyes White Dragon (40 / 10 / 5), and Red-Eyes Black Dragon (40 / 8 / 5). Loading a sample replaces the current deck. Every card in each sample was checked against the YGOPRODeck database, and each sample stays inside the deck rules and the banlist limits.
+
 ## How the card database works
 
 All card data comes from the YGOPRODeck API, called directly from the browser with `fetch()`:
@@ -33,10 +39,12 @@ All card data comes from the YGOPRODeck API, called directly from the browser wi
 | Fetch one or more cards by ID | `https://db.ygoprodeck.com/api/v7/cardinfo.php?id=<id>[,<id>...]` |
 | Fetch a card by exact name | `https://db.ygoprodeck.com/api/v7/cardinfo.php?name=<exact name>` |
 
-Each response returns the card's real `name`, `type`, `frameType`, `desc` (official card text), `race`, `attribute`, `atk`, `def`, `level`, `linkval`, `scale`, `archetype`, and `card_images[]` — including `image_url` (full art, `https://images.ygoprodeck.com/images/cards/<id>.jpg`) and `image_url_small` (thumbnails). Images are hot-linked from the YGOPRODeck CDN; no images are stored in this repo.
+Each response returns the card's real `name`, `type`, `frameType`, `desc` (official card text), `race`, `attribute`, `atk`, `def`, `level`, `linkval`, `scale`, `archetype`, `banlist_info` (`ban_tcg` / `ban_ocg`: `Forbidden`, `Limited`, or `Semi-Limited`), and `card_images[]` — including `image_url` (full art, `https://images.ygoprodeck.com/images/cards/<id>.jpg`) and `image_url_small` (thumbnails). Images are hot-linked from the YGOPRODeck CDN; no images are stored in this repo. `Forbidden` is shown in the site as Banned.
 
 - **Search:** type a name in Card Preview → results appear with thumbnails. Click a result to preview its real card, text and stats, then add it to Main / Extra / Side Deck.
 - **YDK import:** after parsing the numeric IDs, the site looks them up in batches of 20 by ID and fills in real names. IDs that do not match stay as ID-only entries — no names are ever invented.
+- **Share link:** opening a `#deck=...` link parses the Main / Extra / Side card IDs from the link and looks them up in batches of 20 by ID, the same as a YDK import. The link carries only the IDs — nothing else is stored anywhere.
+- **Banlist:** a card's banlist status comes only from its `banlist_info` in the API response. Cards with no `banlist_info` are treated as Unlimited and show no banlist label.
 - **Cache:** looked-up cards and searches are cached in `localStorage` (`duel-mentor-card-cache-v1`, `duel-mentor-search-cache-v1`), so repeat searches and re-imports are instant and make no new requests.
 - **Errors:** if the API is unreachable or returns an error, the site shows "Card database unavailable — check your connection and try again." A search with no matches returns an empty result (YGOPRODeck answers HTTP 400 for no matches — that is treated as "no cards found", not an error).
 - **Requests:** the site keeps requests small (max 20 results per search, ID lookups batched 20 at a time) and caches aggressively.
@@ -46,6 +54,9 @@ Each response returns the card's real `name`, `type`, `frameType`, `desc` (offic
 - Strategy room with creative-freedom slider and mentor notes.
 - Card search against the YGOPRODeck database, with framed card preview (real art, text, ATK/DEF, Level, Attribute, archetype).
 - Main / Extra / Side Deck tabs, with real deck limits enforced.
+- Banlist check: Banned / Limited / Semi-Limited shown in Card Preview and deck lists, with a plain-language warning when a deck breaks a limit.
+- Share deck link: one button makes a link for the current deck; opening the link loads it. Copy link button included.
+- Sample decks: Dark Magician, Blue-Eyes White Dragon, and Red-Eyes Black Dragon, one tap to load.
 - Import and export `.ydk` files (numeric card IDs are preserved).
 - Analytics: deck counts, unique Main Deck IDs, composition percentages, and exact hypergeometric probability for opening at least one selected card in a five-card hand — labelled with real card names when known.
 - Combo Lab notebook for recording a proposed line, starting conditions, intended outcome, and a possible interruption to investigate.

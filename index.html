@@ -83,6 +83,7 @@
           <div class="panel-heading">
             <div><span class="eyebrow">02 / THE BUILD</span><h2>Your deck</h2></div>
             <div class="deck-actions">
+              <button class="button button-quiet" id="share-button">Share deck</button>
               <button class="button button-quiet" id="import-button">Import .ydk</button>
               <button class="button button-primary" id="export-button">Export .ydk</button>
               <input type="file" id="ydk-file" accept=".ydk,text/plain" hidden>
@@ -94,6 +95,17 @@
             <div><strong id="extra-count">0</strong><span>EXTRA</span></div>
             <div><strong id="side-count">0</strong><span>SIDE</span></div>
             <div class="format-tag">YDK READY</div>
+          </div>
+
+          <div class="banlist-warning" id="banlist-warning" hidden></div>
+
+          <div class="share-box" id="share-box" hidden>
+            <label for="share-link">SHARE THIS DECK — LINK</label>
+            <div class="share-row">
+              <input id="share-link" type="text" readonly>
+              <button class="button button-primary" id="copy-link-button" type="button">Copy link</button>
+            </div>
+            <p class="share-status" id="share-status">Anyone who opens this link loads your exact deck.</p>
           </div>
 
           <div class="deck-tabs" role="tablist" aria-label="Deck sections">
@@ -114,6 +126,13 @@
           <div class="deck-footer">
             <span id="deck-footer-text">No cards added yet</span>
             <button class="text-button" id="clear-deck">Clear deck</button>
+          </div>
+
+          <div class="sample-decks">
+            <span>TRY A SAMPLE DECK:</span>
+            <button class="button" type="button" data-sample="dark-magician">Dark Magician</button>
+            <button class="button" type="button" data-sample="blue-eyes">Blue-Eyes</button>
+            <button class="button" type="button" data-sample="red-eyes">Red-Eyes</button>
           </div>
         </section>
 

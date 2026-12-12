@@ -46,6 +46,7 @@ function normalizeCard(raw) {
     atk: raw.atk, def: raw.def, level: raw.level,
     linkval: raw.linkval, scale: raw.scale,
     archetype: raw.archetype || "",
+    banlist: raw.banlist_info ? { tcg: raw.banlist_info.ban_tcg || null, ocg: raw.banlist_info.ban_ocg || null } : null,
     image: img.image_url || `https://images.ygoprodeck.com/images/cards/${raw.id}.jpg`,
     image_small: img.image_url_small || `https://images.ygoprodeck.com/images/cards_small/${raw.id}.jpg`,
   };
@@ -85,6 +86,65 @@ async function fetchCardsByIds(ids) {
   }
   return unique.map((id) => cardCache.get(id)).filter(Boolean);
 }
+/* ---------------- banlist (YGOPRODeck banlist_info — never invented) ----------------
+   The API returns ban_tcg / ban_ocg as "Forbidden", "Limited" or "Semi-Limited".
+   "Forbidden" is shown as "Banned". No banlist_info at all means Unlimited: say nothing. */
+function banStatus(card) {
+  const info = card && card.banlist;
+  if (!info) return null;
+  const raw = info.tcg || info.ocg;
+  if (!raw) return null;
+  const source = info.tcg ? "TCG" : "OCG";
+  if (raw === "Forbidden") return { label: "Banned", limit: 0, source };
+  if (raw === "Limited") return { label: "Limited", limit: 1, source };
+  if (raw === "Semi-Limited") return { label: "Semi-Limited", limit: 2, source };
+  return null; // e.g. "Unlimited" — nothing to flag
+}
+function banLimitFor(card) {
+  const s = banStatus(card);
+  return s ? s.limit : 3;
+}
+function banLabelFor(card) {
+  const s = banStatus(card);
+  if (!s) return "";
+  return s.limit === 0 ? `${s.label} (${s.source})` : `${s.label} — max ${s.limit} copy${s.limit === 1 ? "" : "ies"} (${s.source})`;
+}
+/* Check the whole deck (all sections together) against the banlist.
+   Returns [{ card, copies, status }] for every problem card. */
+function checkDeckBanlist() {
+  const counts = new Map();
+  for (const section of ["main", "extra", "side"]) {
+    for (const card of decks[section]) counts.set(String(card.id), (counts.get(String(card.id)) || 0) + 1);
+  }
+  const problems = [];
+  for (const [id, copies] of counts) {
+    const known = cardCache.get(String(id));
+    if (!known) continue; // no real data loaded for this card — never guess
+    const status = banStatus(known);
+    if (!status) continue;
+    if (copies > status.limit) problems.push({ card: known, copies, status });
+  }
+  return problems;
+}
+function updateBanlistWarning() {
+  const box = $("banlist-warning");
+  if (!box) return;
+  const problems = checkDeckBanlist();
+  if (!problems.length) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren();
+  const title = document.createElement("strong");
+  title.textContent = "⚠ Banlist warning — this deck is not legal:";
+  box.append(title);
+  for (const p of problems) {
+    const line = document.createElement("div");
+    line.textContent = p.status.limit === 0
+      ? `“${p.card.name}” is Banned (${p.status.source}) — remove it.`
+      : `“${p.card.name}” is ${p.status.label} (${p.status.source}) — max ${p.status.limit} copy${p.status.limit === 1 ? "" : "ies"}, you have ${p.copies}.`;
+    box.append(line);
+  }
+}
+
 function setDbStatus(state, text) {
   const dot = $("database-dot");
   const label = $("database-status-text");
@@ -182,6 +242,7 @@ function updateCounts() {
   }
   const total = Object.values(decks).reduce((sum, cards) => sum + cards.length, 0);
   $("deck-footer-text").textContent = `${total} card${total === 1 ? "" : "s"} in deck`;
+  updateBanlistWarning();
 }
 function cardDisplayName(card) {
   return card.name || (cardCache.get(String(card.id)) || {}).name || `Card ID ${card.id}`;
@@ -206,6 +267,13 @@ function renderDeck() {
     const name = document.createElement("span");
     name.className = "card-name";
     name.textContent = cardDisplayName(card);
+    const knownCard = cardCache.get(String(card.id));
+    if (knownCard && banStatus(knownCard)) {
+      const badge = document.createElement("span");
+      badge.className = `ban-badge ban-${banStatus(knownCard).label.toLowerCase().replace(" ", "-")}`;
+      badge.textContent = banStatus(knownCard).label;
+      name.append(" ", badge);
+    }
     const id = document.createElement("span");
     id.className = "card-id";
     id.textContent = card.id;
@@ -250,6 +318,8 @@ function mentorNoteFor(card) {
   if (/monster/i.test(card.type) && card.atk !== undefined) parts.push(`ATK ${card.atk} / DEF ${card.def}, Level ${card.level || "—"}, ${card.attribute || ""} ${card.race || ""}.`);
   if (/spell|trap/i.test(card.type)) parts.push("This is a Spell/Trap — it goes in the Main Deck (or Side Deck), never the Extra Deck.");
   if (["fusion", "synchro", "xyz", "link"].some((t) => (card.frameType || "").includes(t))) parts.push("This is an Extra Deck monster — it belongs in the Extra Deck, max 15 cards.");
+  const ban = banLabelFor(card);
+  if (ban) parts.push(`Banlist: ${ban}.`);
   parts.push("Local rule-based note — not live AI.");
   return parts.join(" ");
 }
@@ -302,12 +372,20 @@ function renderPreview() {
   if (card.def !== undefined && card.def !== null) statBits.push(`DEF ${card.def}`);
   if (card.scale) statBits.push(`Scale ${card.scale}`);
   stats.textContent = statBits.join("  ·  ");
+  const ban = banLabelFor(card);
+  let banline = null;
+  if (ban) {
+    banline = document.createElement("div");
+    banline.className = "ygo-banline";
+    banline.textContent = `⚠ Banlist: ${ban}`;
+  }
   const text = document.createElement("div");
   text.className = "ygo-card-text";
   const typeEl = document.createElement("span");
   typeEl.className = "ygo-type"; typeEl.textContent = card.type;
   text.append(typeEl, document.createTextNode(card.desc));
-  frame.append(nameEl, img, stats, text);
+  if (banline) frame.append(nameEl, img, stats, banline, text);
+  else frame.append(nameEl, img, stats, text);
   preview.append(frame);
   addRow.hidden = false;
   $("mentor-note").textContent = mentorNoteFor(card);
@@ -463,6 +541,137 @@ $("export-button").addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+/* ---------------- share a deck with a link (URL hash only, no server) ----------------
+   Format: #deck=m=46986414x3,38033121;e=41721210x2;s=
+   "x3" means 3 copies; no "x" means 1 copy. */
+function encodeDeck() {
+  const encodeSection = (cards) => {
+    const counts = new Map();
+    for (const c of cards) counts.set(String(c.id), (counts.get(String(c.id)) || 0) + 1);
+    return [...counts.entries()].map(([id, n]) => (n > 1 ? `${id}x${n}` : id)).join(",");
+  };
+  return `m=${encodeSection(decks.main)};e=${encodeSection(decks.extra)};s=${encodeSection(decks.side)}`;
+}
+function decodeDeckHash(hash) {
+  const result = { main: [], extra: [], side: [] };
+  const body = hash.startsWith("#deck=") ? hash.slice(6) : hash;
+  if (!body) return result;
+  const keyMap = { m: "main", e: "extra", s: "side" };
+  for (const part of body.split(";")) {
+    const [key, value] = part.split("=");
+    const section = keyMap[key];
+    if (!section || value === undefined) continue;
+    for (const entry of value.split(",").filter(Boolean)) {
+      const match = entry.match(/^(\d+)(?:x(\d+))?$/);
+      if (!match) continue;
+      const copies = Math.min(Number(match[2] || 1), 3);
+      for (let i = 0; i < copies; i++) result[section].push({ id: match[1], name: "" });
+    }
+  }
+  return result;
+}
+function buildShareLink() {
+  return `${location.origin}${location.pathname}#deck=${encodeDeck()}`;
+}
+async function loadDeckFromHash() {
+  if (!location.hash.startsWith("#deck=")) return false;
+  const parsed = decodeDeckHash(location.hash);
+  const total = parsed.main.length + parsed.extra.length + parsed.side.length;
+  if (!total) return false;
+  decks.main = parsed.main;
+  decks.extra = parsed.extra;
+  decks.side = parsed.side;
+  activeDeck = "main";
+  selectedCard = null;
+  renderDeck();
+  renderPreview();
+  const allIds = [...parsed.main, ...parsed.extra, ...parsed.side].map((c) => c.id);
+  const found = await fetchCardsByIds(allIds);
+  renderDeck();
+  renderPreview();
+  setSearchStatus(`Loaded a shared deck: ${parsed.main.length} Main, ${parsed.extra.length} Extra, ${parsed.side.length} Side — ${found.length} of ${allIds.length} cards matched real cards.`);
+  return true;
+}
+$("share-button").addEventListener("click", () => {
+  const box = $("share-box");
+  const input = $("share-link");
+  input.value = buildShareLink();
+  box.hidden = false;
+  input.focus();
+  input.select();
+  $("share-status").textContent = "Anyone who opens this link loads your exact deck. Copy it and send it to a friend.";
+});
+$("copy-link-button").addEventListener("click", async () => {
+  const input = $("share-link");
+  try {
+    await navigator.clipboard.writeText(input.value);
+    $("share-status").textContent = "Link copied — send it to a friend.";
+  } catch {
+    input.focus();
+    input.select();
+    $("share-status").textContent = "Copy did not work automatically — the link is selected, copy it yourself (Ctrl+C / long-press Copy).";
+  }
+});
+
+/* ---------------- sample decks (every card verified against YGOPRODeck) ----------------
+   Each entry is [card ID, copies]. All cards are real, max 3 copies, Main 40,
+   Extra max 15, and no card over its banlist limit (checked live before writing). */
+function expandDeck(entries) {
+  const out = [];
+  for (const [id, copies] of entries) for (let i = 0; i < copies; i++) out.push({ id: String(id), name: "" });
+  return out;
+}
+const SAMPLE_DECKS = {
+  "dark-magician": {
+    name: "Dark Magician",
+    main: [[46986414,3],[38033121,2],[7084129,3],[71696014,2],[35191415,2],[30603688,2],[7198399,1],[20747792,1],[34318086,1],[71703785,2],[82627406,1],[2314238,1],[99789342,1],[47222536,3],[73616671,2],[63391643,1],[41735184,2],[23020408,2],[53129443,1],[83764719,1],[48680970,3],[7922915,3]],
+    extra: [[41721210,2],[43892408,1],[96471335,2],[85551711,1],[2857636,1],[38342335,1]],
+    side: [[10045474,2],[40605147,1],[14532163,1],[97268402,1]],
+  },
+  "blue-eyes": {
+    name: "Blue-Eyes White Dragon",
+    main: [[89631139,3],[38517737,3],[8240199,3],[88241506,2],[71039903,3],[79814787,3],[45467446,2],[64202399,1],[38120068,3],[39701395,2],[48800175,2],[6853254,2],[87025064,2],[41620959,2],[50371210,1],[93437091,1],[62089826,2],[56920308,2],[10045474,1]],
+    extra: [[59822133,2],[40908371,2],[2129638,2],[23995346,1],[63767246,1],[18963306,1],[24361622,1]],
+    side: [[14558127,2],[27204311,1],[24299458,1],[54693926,1]],
+  },
+  "red-eyes": {
+    name: "Red-Eyes Black Dragon",
+    main: [[74677422,3],[18491580,2],[58257569,2],[66574418,3],[93969023,2],[53485634,2],[88264978,1],[97268402,3],[14558127,2],[92353449,3],[6172122,3],[32566831,2],[1475311,1],[53129443,1],[83764719,1],[14532163,1],[5318639,1],[38120068,1],[44397496,3],[41420027,1],[40605147,2]],
+    extra: [[44405066,2],[21140872,2],[30086349,2],[2857636,1],[38342335,1]],
+    side: [[10045474,2],[24299458,1],[15693423,1],[54693926,1]],
+  },
+};
+async function loadSampleDeck(key) {
+  const sample = SAMPLE_DECKS[key];
+  if (!sample) return false;
+  if ((decks.main.length || decks.extra.length || decks.side.length) && typeof confirm === "function") {
+    if (!confirm(`Load the ${sample.name} sample deck? This replaces your current deck.`)) return false;
+  }
+  decks.main = expandDeck(sample.main);
+  decks.extra = expandDeck(sample.extra);
+  decks.side = expandDeck(sample.side);
+  activeDeck = "main";
+  selectedCard = null;
+  document.querySelectorAll(".deck-tab").forEach((tab) => {
+    const active = tab.dataset.deck === "main";
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  renderDeck();
+  renderPreview();
+  addMessage(`Loaded the ${sample.name} sample deck: ${decks.main.length} Main, ${decks.extra.length} Extra, ${decks.side.length} Side. Looking up the real cards…`, "mentor");
+  const allIds = [...decks.main, ...decks.extra, ...decks.side].map((c) => c.id);
+  const found = await fetchCardsByIds(allIds);
+  renderDeck();
+  renderPreview();
+  const problems = checkDeckBanlist();
+  addMessage(`Sample deck ready: ${found.length} of ${allIds.length} IDs matched real cards in YGOPRODeck.${problems.length ? ` Banlist warning: ${problems.map((p) => p.card.name).join(", ")} — see the warning above your deck.` : " No banlist warnings."}`, "mentor");
+  return true;
+}
+document.querySelectorAll("[data-sample]").forEach((btn) => {
+  btn.addEventListener("click", () => { loadSampleDeck(btn.dataset.sample); });
+});
+
 $("clear-deck").addEventListener("click", () => {
   if (!confirm("Clear all cards from Main, Extra, and Side Deck?")) return;
   decks.main = [];
@@ -572,3 +781,11 @@ $('run-whatif').addEventListener('click', () => {
 const originalRenderDeck = renderDeck;
 renderDeck = function () { originalRenderDeck(); updateAnalytics(); };
 updateAnalytics();
+
+// A shared deck link (#deck=...) loads that deck when the page opens.
+loadDeckFromHash();
+
+// Test hooks (used by the local test script only).
+if (typeof window !== "undefined") {
+  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, normalizeCard, fetchCardsByIds, searchCards };
+}
