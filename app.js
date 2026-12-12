@@ -212,14 +212,16 @@ async function loadInitialDeck() {
 }
 
 /* ---------------- banlist (YGOPRODeck banlist_info — never invented) ----------------
-   The API returns ban_tcg / ban_ocg as "Forbidden", "Limited" or "Semi-Limited".
-   "Forbidden" is shown as "Banned". No banlist_info at all means Unlimited: say nothing. */
+   TCG banlist only: a card with no ban_tcg entry is Unlimited in the TCG,
+   even when the OCG limits it (for example Ash Blossom is Semi-Limited in
+   the OCG but Unlimited in the TCG), so the OCG status must not warn here.
+   "Forbidden" is shown as "Banned". */
 function banStatus(card) {
   const info = card && card.banlist;
   if (!info) return null;
-  const raw = info.tcg || info.ocg;
+  const raw = info.tcg;
   if (!raw) return null;
-  const source = info.tcg ? "TCG" : "OCG";
+  const source = "TCG";
   if (raw === "Forbidden") return { label: "Banned", limit: 0, source };
   if (raw === "Limited") return { label: "Limited", limit: 1, source };
   if (raw === "Semi-Limited") return { label: "Semi-Limited", limit: 2, source };

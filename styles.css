@@ -140,6 +140,7 @@ input[type=range] { width: 100%; margin: 16px 0 9px; accent-color: var(--gold); 
 .deck-tab.active { color: var(--gold-bright); border-color: var(--gold); }
 .deck-tab span { color: var(--gold); margin-left: 4px; font: 10px "DM Mono", monospace; }
 .deck-content { flex: 1; padding: 15px; }
+.empty-state[hidden] { display: none; }
 .empty-state { min-height: 310px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
 .empty-icon { color: var(--gold); font-size: 37px; opacity: .8; }
 .empty-state h3 { font-size: 14px; margin: 13px 0 5px; font-family: "Cinzel", serif; color: var(--gold-bright); }
