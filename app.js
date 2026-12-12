@@ -1,11 +1,11 @@
-/* Duel Mentor — free, client-side only.
-   Card data: YGOPRODeck API, no key, no server, no cost.
+/* Duel Mentor.
+   Card data: YGOPRODeck API.
      Search:  https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=<name>&num=20&offset=0
      By ID:   https://db.ygoprodeck.com/api/v7/cardinfo.php?id=<id>[,<id>...]
      By name: https://db.ygoprodeck.com/api/v7/cardinfo.php?name=<exact name>
      Images:  card_images[].image_url / image_url_small from the same response
               (https://images.ygoprodeck.com/images/cards/<id>.jpg)
-   Mentor: local rule-based logic only. No AI API is called.
+   Mentor notes from deck and card data.
    Cache: localStorage, so repeat searches / imports cost nothing extra. */
 const YGO_API = "https://db.ygoprodeck.com/api/v7/cardinfo.php";
 const CARD_CACHE_KEY = "duel-mentor-card-cache-v1";
@@ -18,7 +18,7 @@ let selectedCard = null; // full card object when known, else { id, name }
 const $ = (id) => document.getElementById(id);
 const freedom = $("freedom");
 
-/* ---------------- free card cache (localStorage) ---------------- */
+/* ---------------- card cache (localStorage) ---------------- */
 let cardCache = new Map();
 let searchCache = new Map();
 try {
@@ -152,7 +152,7 @@ function setDbStatus(state, text) {
   if (label) label.textContent = text;
 }
 
-/* ---------------- mentor (local, rule-based — no AI) ---------------- */
+/* ---------------- mentor ---------------- */
 function updateFreedom() {
   const value = Number(freedom.value);
   let label, hint;
@@ -216,7 +216,7 @@ function localMentorReply(prompt) {
   if (/graveyard|gy/.test(p)) notes.push("Graveyard plan: count how many of your cards actually send cards to, or summon from, the Graveyard — the text is what matters, not the name.");
   if (/banish/.test(p)) notes.push("Banish plan: treat the banished zone as a second hand only if your cards say so in their text.");
   if (/control|stun/.test(p)) notes.push("Control plan: you need interruption on your opponent's turn — look for Quick Effects and Traps in your real card texts.");
-  return `Local mentor note on “${prompt}”: ${notes.join(" ")} This is rule-based logic from your deck and real card data — not live AI.`;
+  return `Mentor note on “${prompt}”: ${notes.join(" ")}`;
 }
 function submitPrompt(prompt) {
   const clean = prompt.trim();
@@ -320,7 +320,7 @@ function mentorNoteFor(card) {
   if (["fusion", "synchro", "xyz", "link"].some((t) => (card.frameType || "").includes(t))) parts.push("This is an Extra Deck monster — it belongs in the Extra Deck, max 15 cards.");
   const ban = banLabelFor(card);
   if (ban) parts.push(`Banlist: ${ban}.`);
-  parts.push("Local rule-based note — not live AI.");
+  parts.push("Mentor note.");
   return parts.join(" ");
 }
 function renderPreview() {
@@ -329,7 +329,7 @@ function renderPreview() {
   if (!selectedCard) {
     preview.innerHTML = '<div class="card-orbit">✧</div><span>AWAITING A CARD</span><p>Search for a card above, or select a card in your deck to inspect it.</p>';
     addRow.hidden = true;
-    $("mentor-note").textContent = "Search for a real card to see its official text and a local, rule-based note on it.";
+    $("mentor-note").textContent = "Search for a real card to see its official text and a mentor note on it.";
     return;
   }
   const known = cardCache.get(String(selectedCard.id));
@@ -391,7 +391,7 @@ function renderPreview() {
   $("mentor-note").textContent = mentorNoteFor(card);
 }
 
-/* ---------------- card search (YGOPRODeck, free) ---------------- */
+/* ---------------- card search (YGOPRODeck) ---------------- */
 function setSearchStatus(text, isError = false) {
   const el = $("card-search-status");
   el.textContent = text;
@@ -406,7 +406,7 @@ $("card-search-form").addEventListener("submit", async (event) => {
   setSearchStatus(`Searching YGOPRODeck for “${query}”…`);
   try {
     const cards = await searchCards(query);
-    setDbStatus("ok", "YGOPRODeck — free, no key. Connected.");
+    setDbStatus("ok", "YGOPRODeck — Connected.");
     if (!cards.length) {
       setSearchStatus(`No cards found for “${query}”. Check the spelling and try again.`, true);
       return;
@@ -502,7 +502,7 @@ $("ydk-file").addEventListener("change", async (event) => {
     addMessage(`Imported ${file.name}: ${parsed.main.length} Main, ${parsed.extra.length} Extra, ${parsed.side.length} Side Deck entries. Looking up real card names…`, "mentor");
     const allIds = [...parsed.main, ...parsed.extra, ...parsed.side].map((c) => c.id);
     const found = await fetchCardsByIds(allIds);
-    setDbStatus(found.length ? "ok" : "bad", found.length ? "YGOPRODeck — free, no key. Connected." : "YGOPRODeck — unavailable right now.");
+    setDbStatus(found.length ? "ok" : "bad", found.length ? "YGOPRODeck — Connected." : "YGOPRODeck — unavailable right now.");
     renderDeck();
     renderPreview();
     addMessage(`Card lookup finished: ${found.length} of ${allIds.length} IDs matched real cards in YGOPRODeck.${found.length < allIds.length ? " The rest stay as ID-only entries — no names were invented." : ""}`, "mentor");
@@ -541,7 +541,7 @@ $("export-button").addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
-/* ---------------- share a deck with a link (URL hash only, no server) ----------------
+/* ---------------- share a deck with a link (URL hash) ----------------
    Format: #deck=m=46986414x3,38033121;e=41721210x2;s=
    "x3" means 3 copies; no "x" means 1 copy. */
 function encodeDeck() {

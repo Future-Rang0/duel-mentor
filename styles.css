@@ -3,7 +3,7 @@
    Dark duel-table felt, gold, deep blue, card brown.
    CSS texture only (repeating gradients + SVG noise data URI).
    No purple gradient. No glassmorphism (no backdrop-filter,
-   no translucent frosted panels). Free Google Fonts only.
+   no translucent frosted panels). Google Fonts.
    ============================================================ */
 :root {
   color-scheme: dark;

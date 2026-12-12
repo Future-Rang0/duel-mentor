@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1410">
-  <meta name="description" content="Duel Mentor is a cross-platform Yu-Gi-Oh! strategy and deck-building website. Free card database via YGOPRODeck — no key, no server, no cost.">
+  <meta name="description" content="Duel Mentor is a cross-platform Yu-Gi-Oh! strategy and deck-building website. Real card database via YGOPRODeck.">
   <title>Duel Mentor | Cross-platform Yu-Gi-Oh! Strategy Website</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
         <span>DUEL<span class="brand-light">MENTOR</span></span>
       </a>
       <div class="topbar-right">
-        <span class="status"><i></i> LOCAL WORKSPACE · $0 — NO SERVER, NO KEY</span>
+        <span class="status"><i></i> DECK BUILDER · ANALYTICS · COMBO LAB</span>
         <button class="button button-quiet" id="new-session">＋ New session</button>
       </div>
     </header>
@@ -28,7 +28,7 @@
       <section class="intro">
         <div class="eyebrow">YOUR STRATEGY. YOUR DECK. YOUR CALL.</div>
         <h1>Build beyond the <span>archetype.</span></h1>
-        <p>It's time to duel. Search real Yu-Gi-Oh! cards, build your deck on the table, and let the local mentor read your ratios — no sign-up, no server, no cost.</p>
+        <p>It's time to duel. Search real Yu-Gi-Oh! cards, build your deck on the table, and let the mentor read your ratios.</p>
       </section>
 
       <nav class="workspace-nav" aria-label="Duel Mentor workspaces">
@@ -42,7 +42,7 @@
         <aside class="panel mentor-panel">
           <div class="panel-heading">
             <div><span class="eyebrow">01 / THE MENTOR</span><h2>Strategy room</h2></div>
-            <span class="live-pill">LOCAL MENTOR · NO AI</span>
+            <span class="live-pill">MENTOR</span>
           </div>
 
           <div class="freedom-box">
@@ -76,7 +76,7 @@
             <textarea id="user-input" rows="2" placeholder="Describe your deck idea..." required></textarea>
             <button class="send-button" type="submit" aria-label="Send message">↑</button>
           </form>
-          <p class="demo-note">Local mentor logic only — rule-based notes from your real deck and real card data. No AI service is called, no key, no cost. See the README for what real AI would need later.</p>
+          <p class="demo-note">Mentor notes from your real deck and real card data.</p>
         </aside>
 
         <section class="panel deck-panel">
@@ -141,12 +141,12 @@
             <div><span class="eyebrow">03 / CARD INTEL</span><h2>Card preview</h2></div>
           </div>
           <form class="card-search" id="card-search-form">
-            <label for="card-search-input">SEARCH REAL CARDS — YGOPRODECK (FREE)</label>
+            <label for="card-search-input">SEARCH REAL CARDS — YGOPRODECK</label>
             <div class="card-search-row">
               <input id="card-search-input" type="search" placeholder="e.g. Dark Magician" autocomplete="off" required minlength="2">
               <button class="button button-primary" type="submit">Search</button>
             </div>
-            <p class="card-search-status" id="card-search-status" aria-live="polite">Type a card name — results come from the free YGOPRODeck database.</p>
+            <p class="card-search-status" id="card-search-status" aria-live="polite">Type a card name — results come from the YGOPRODeck database.</p>
             <ul class="search-results" id="card-search-results"></ul>
           </form>
           <div class="card-placeholder" id="card-preview">
@@ -161,11 +161,11 @@
           </div>
           <div class="card-details">
             <div class="detail-label">MENTOR'S NOTE</div>
-            <p id="mentor-note">Search for a real card to see its official text and a local, rule-based note on it.</p>
+            <p id="mentor-note">Search for a real card to see its official text and a mentor note on it.</p>
           </div>
           <div class="database-status">
             <span class="database-dot" id="database-dot"></span>
-            <div><strong>Card database</strong><small id="database-status-text">YGOPRODeck — free, no key. Not searched yet.</small></div>
+            <div><strong>Card database</strong><small id="database-status-text">YGOPRODeck. Not searched yet.</small></div>
           </div>
         </aside>
       </section>
@@ -191,7 +191,7 @@
             <p class="fine-print" id="composition-note">Import a YDK file or add cards to see deck composition.</p>
           </article>
         </div>
-        <div class="integrity-note"><strong>What this dashboard does not claim:</strong> combo consistency, starter access, matchup strength, recovery, or hand-trap resilience. Card names, types and stats shown here now come from the free YGOPRODeck database when a card has been looked up; cards imported by ID only, before a lookup, are still counted by ID alone.</div>
+        <div class="integrity-note"><strong>What this dashboard does not claim:</strong> combo consistency, starter access, matchup strength, recovery, or hand-trap resilience. Card names, types and stats shown here now come from the YGOPRODeck database when a card has been looked up; cards imported by ID only, before a lookup, are still counted by ID alone.</div>
       </section>
 
       <section class="view-panel tool-view" id="view-combo" hidden>
