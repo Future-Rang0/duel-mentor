@@ -337,3 +337,17 @@ button, input, select, textarea { touch-action: manipulation; }
 .role-metric strong { display: block; color: var(--text); font-size: 12px; margin-bottom: 3px; }
 .role-metric small { display: block; color: #8a8064; font-size: 10px; line-height: 1.6; }
 .role-metric b { color: var(--gold-bright); font-family: "Cinzel", serif; font-size: 22px; white-space: nowrap; }
+
+/* Replay Reader */
+.replay-box { margin: 18px 0 0; padding: 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; }
+.replay-box label { display: block; color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: .08em; margin-bottom: 7px; }
+#replay-code { width: 100%; box-sizing: border-box; border: 2px solid var(--gold-dim); border-radius: 4px; padding: 9px 10px; color: var(--text); background: #0a0f0a; outline: none; font: 11px "DM Mono", monospace; line-height: 1.5; resize: vertical; margin-bottom: 8px; word-break: break-all; }
+#replay-summary { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--gold-dim); background: #2a2110; border-radius: 4px; color: #d8cba8; font-size: 12px; line-height: 1.7; }
+#replay-summary strong { color: var(--gold-bright); }
+.replay-timeline { list-style: none; margin: 14px 0 0; padding: 0; }
+.replay-timeline li { padding: 8px 12px; border-left: 3px solid var(--line); color: var(--text); font-size: 13px; line-height: 1.55; }
+.replay-timeline li + li { margin-top: 4px; }
+.replay-timeline .replay-turn { margin-top: 16px; border-left-color: var(--gold); background: rgba(212,175,55,.10); font-family: "Cinzel", serif; font-weight: 700; letter-spacing: .04em; color: var(--gold-bright); }
+.replay-timeline .replay-phase { color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; padding-top: 4px; padding-bottom: 4px; }
+.replay-timeline .replay-damage { border-left-color: var(--danger); }
+.replay-timeline .replay-win { margin-top: 16px; border-left-color: var(--gold-bright); background: rgba(212,175,55,.16); font-weight: 800; color: var(--gold-bright); }

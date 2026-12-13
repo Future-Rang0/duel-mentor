@@ -988,7 +988,7 @@ const workspaceTabs = document.querySelectorAll('.workspace-tab');
 workspaceTabs.forEach((tab) => tab.addEventListener('click', () => {
   const target = tab.dataset.view;
   workspaceTabs.forEach((item) => item.classList.toggle('active', item === tab));
-  ['builder', 'analytics'].forEach((view) => {
+  ['builder', 'analytics', 'replay'].forEach((view) => {
     $(`view-${view}`).hidden = view !== target;
   });
   if (target === 'analytics') updateAnalytics();
@@ -1151,7 +1151,253 @@ updateAnalytics();
 // deck saved in this browser is restored.
 loadInitialDeck();
 
+/* ---------------- Replay Reader (YGO Omega replay codes) ----------------
+   A replay code is base64 text. Decoded, it is raw DEFLATE data; inflated,
+   it is a BSON document holding GameSettings, the players, the deck that
+   was shared with the replay, and GameMessages: the duel as a list of
+   binary game messages. The timeline below is read straight from those
+   messages. Card passcodes are named through the same YGOPRODeck lookup
+   the deck builder uses. A passcode of 0 means the card was face-down or
+   hidden at that point, so it is shown that way and never guessed. */
+function replayBase64ToBytes(text) {
+  const clean = String(text || "").replace(/\s+/g, "");
+  if (!clean || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) throw new Error("not-base64");
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+async function replayInflate(bytes) {
+  if (typeof DecompressionStream === "undefined") throw new Error("no-decompression");
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+/* Minimal BSON reader: documents, arrays, strings, binary, booleans,
+   null, int32, int64 and double — the types replay documents use. */
+function parseBSON(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder();
+  function readCString(offset) {
+    let end = offset;
+    while (end < bytes.length && bytes[end] !== 0) end++;
+    return [decoder.decode(bytes.subarray(offset, end)), end + 1];
+  }
+  function readValue(type, offset) {
+    switch (type) {
+      case 0x01: return [view.getFloat64(offset, true), offset + 8];
+      case 0x02: {
+        const length = view.getInt32(offset, true);
+        return [decoder.decode(bytes.subarray(offset + 4, offset + 4 + length - 1)), offset + 4 + length];
+      }
+      case 0x03: case 0x04: {
+        const [doc, next] = readDocument(offset);
+        if (type === 0x04) return [Object.keys(doc).sort((a, b) => a - b).map((key) => doc[key]), next];
+        return [doc, next];
+      }
+      case 0x05: {
+        const length = view.getInt32(offset, true);
+        return [bytes.subarray(offset + 5, offset + 5 + length), offset + 5 + length];
+      }
+      case 0x07: return [bytes.subarray(offset, offset + 12), offset + 12];
+      case 0x08: return [bytes[offset] !== 0, offset + 1];
+      case 0x09: case 0x11: case 0x12:
+        return [Number(view.getBigInt64(offset, true)), offset + 8];
+      case 0x0A: return [null, offset];
+      case 0x10: return [view.getInt32(offset, true), offset + 4];
+      default: throw new Error(`unsupported-bson-type-${type}`);
+    }
+  }
+  function readDocument(offset) {
+    const length = view.getInt32(offset, true);
+    const end = offset + length;
+    const doc = {};
+    let cursor = offset + 4;
+    while (cursor < end - 1) {
+      const type = bytes[cursor];
+      const [name, afterName] = readCString(cursor + 1);
+      const [value, next] = readValue(type, afterName);
+      doc[name] = value;
+      cursor = next;
+    }
+    return [doc, end];
+  }
+  return readDocument(0)[0];
+}
+async function decodeReplayCode(text) {
+  const bytes = replayBase64ToBytes(text);
+  const inflated = await replayInflate(bytes);
+  const doc = parseBSON(inflated);
+  if (!doc || !Array.isArray(doc.GameMessages)) throw new Error("not-a-replay");
+  return doc;
+}
+/* The shared deck travels as its own base64 + raw DEFLATE block: two count
+   bytes (Main+Extra together, then Side), then one 4-byte passcode per card. */
+async function decodeReplayDeck(text) {
+  if (!text || typeof text !== "string") return null;
+  try {
+    const bytes = await replayInflate(replayBase64ToBytes(text));
+    if (bytes.length < 6) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const mainExtra = bytes[0];
+    const side = bytes[1];
+    const codes = [];
+    for (let i = 0; i < mainExtra + side; i++) {
+      const offset = 2 + i * 4;
+      if (offset + 4 > bytes.length) break;
+      codes.push(view.getUint32(offset, true));
+    }
+    return { mainExtra, side, codes };
+  } catch { return null; }
+}
+const REPLAY_PHASES = { 1: "Draw Phase", 2: "Standby Phase", 4: "Main Phase 1", 8: "Battle Phase", 256: "Main Phase 2", 512: "End Phase" };
+const REPLAY_LOCATIONS = { 1: "Deck", 2: "hand", 4: "Monster Zone", 8: "Spell & Trap Zone", 16: "Graveyard", 32: "banished", 64: "Extra Deck" };
+function replayCardName(code) {
+  if (!code) return "a face-down card";
+  const known = cardCache.get(String(code));
+  return known && known.name ? known.name : `card ${code}`;
+}
+function replayPlayerLabel(player) { return `Player ${player}`; }
+/* Turn the binary game messages into readable timeline events. Only
+   message types verified against a real replay are translated; the rest
+   (field snapshots, selection prompts, shuffles) are skipped. */
+function buildReplayTimeline(doc) {
+  const messages = doc.GameMessages || [];
+  const startLP = (doc.GameSettings && doc.GameSettings.StartLP) || 8000;
+  const lp = [startLP, startLP];
+  const events = [];
+  let turn = 0;
+  let winner = null;
+  const u32 = (msg, offset) => (msg[offset] | (msg[offset + 1] << 8) | (msg[offset + 2] << 16) | (msg[offset + 3] << 24)) >>> 0;
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (!msg || !msg.length) continue;
+    const type = msg[0];
+    if (type === 40) { // new turn
+      turn++;
+      events.push({ kind: "turn", turn, player: msg[1], text: `Turn ${turn} — ${replayPlayerLabel(msg[1])}` });
+    } else if (type === 41) { // new phase
+      const phase = REPLAY_PHASES[msg[1] | (msg[2] << 8)];
+      if (phase && turn) events.push({ kind: "phase", turn, text: phase });
+    } else if (type === 90 && msg.length >= 7) { // draw: player, count, passcodes
+      const count = msg[2];
+      const names = [];
+      for (let c = 0; c < count; c++) {
+        const code = u32(msg, 3 + c * 4);
+        names.push(code ? replayCardName(code) : "a face-down card");
+      }
+      if (turn) events.push({ kind: "draw", turn, player: msg[1], text: `${replayPlayerLabel(msg[1])} drew ${names.join(", ")}.` });
+    } else if (type === 54 && msg.length >= 9) { // set a card
+      events.push({ kind: "set", turn, player: msg[5], text: `${replayPlayerLabel(msg[5])} Set a face-down card.` });
+    } else if ((type === 60 || type === 62) && msg.length >= 9) { // summoning
+      const code = u32(msg, 1);
+      events.push({ kind: "summon", turn, player: msg[5], code, text: `${replayPlayerLabel(msg[5])} Summoned ${replayCardName(code)}.` });
+    } else if (type === 70 && msg.length >= 10) { // chaining / activation
+      const code = u32(msg, 1);
+      const link = msg[msg.length - 1];
+      events.push({ kind: "activation", turn, player: msg[5], code, text: `${replayPlayerLabel(msg[5])} activated ${replayCardName(code)}${link > 1 ? ` (Chain Link ${link})` : ""}.` });
+    } else if (type === 50 && msg.length >= 13) { // card moved between locations
+      const code = u32(msg, 1);
+      const fromPlayer = msg[5], from = msg[6], to = msg[10];
+      if (code && (to === 16 || to === 32) && (from === 4 || from === 8 || from === 2)) {
+        const where = to === 16 ? "sent to the Graveyard" : "banished";
+        events.push({ kind: "move", turn, player: fromPlayer, code, text: `${replayCardName(code)} was ${where}.` });
+      }
+    } else if (type === 110 && msg.length >= 9) { // attack declared
+      const attacker = msg[1];
+      const direct = msg[6] === 0;
+      let atkText = "";
+      for (let j = i + 1; j < Math.min(i + 7, messages.length); j++) {
+        const next = messages[j];
+        if (next && next[0] === 111 && next.length >= 13) {
+          const atk = u32(next, 5);
+          if (atk) atkText = ` (${atk} ATK)`;
+          break;
+        }
+      }
+      events.push({ kind: "attack", turn, player: attacker, text: `${replayPlayerLabel(attacker)} declared an attack${atkText}${direct ? " directly" : ""}.` });
+    } else if (type === 91 && msg.length >= 6) { // damage
+      const player = msg[1];
+      const amount = u32(msg, 2);
+      lp[player] = Math.max(0, (lp[player] ?? startLP) - amount);
+      events.push({ kind: "damage", turn, player, amount, text: `${replayPlayerLabel(player)} took ${amount} damage. LP: ${lp[0]} / ${lp[1]}.` });
+    } else if (type === 100 && msg.length >= 6) { // LP paid as a cost
+      const player = msg[1];
+      const amount = u32(msg, 2);
+      lp[player] = Math.max(0, (lp[player] ?? startLP) - amount);
+      events.push({ kind: "damage", turn, player, amount, text: `${replayPlayerLabel(player)} paid ${amount} LP. LP: ${lp[0]} / ${lp[1]}.` });
+    } else if (type === 5 && msg.length >= 3) { // win
+      winner = msg[1];
+      events.push({ kind: "win", turn, player: winner, text: `${replayPlayerLabel(winner)} won the duel in ${turn} turns. Final LP: ${lp[0]} / ${lp[1]}.` });
+    }
+  }
+  return { events, turns: turn, winner, lp };
+}
+function replayCodesIn(doc) {
+  const codes = new Set();
+  const u32 = (msg, offset) => (msg[offset] | (msg[offset + 1] << 8) | (msg[offset + 2] << 16) | (msg[offset + 3] << 24)) >>> 0;
+  for (const msg of doc.GameMessages || []) {
+    if (!msg || !msg.length) continue;
+    if ((msg[0] === 50 || msg[0] === 60 || msg[0] === 62 || msg[0] === 70) && msg.length >= 5) {
+      const code = u32(msg, 1);
+      if (code) codes.add(String(code));
+    } else if (msg[0] === 90) {
+      for (let c = 0; c < (msg[2] || 0); c++) {
+        const code = u32(msg, 3 + c * 4);
+        if (code) codes.add(String(code));
+      }
+    }
+  }
+  return [...codes];
+}
+async function readReplayFromBox() {
+  const status = $("replay-status");
+  const summary = $("replay-summary");
+  const list = $("replay-timeline");
+  const text = $("replay-code").value;
+  if (!text.trim()) {
+    status.textContent = "Paste a replay code first — in YGO Omega, open the replay and copy its code.";
+    return;
+  }
+  status.textContent = "Reading the replay…";
+  summary.hidden = true;
+  list.replaceChildren();
+  try {
+    const doc = await decodeReplayCode(text);
+    const deck = await decodeReplayDeck(doc.Deck0);
+    const codes = replayCodesIn(doc);
+    if (deck) for (const code of deck.codes) if (code) codes.push(String(code));
+    await fetchCardsByIds(codes);
+    const { events, turns, winner } = buildReplayTimeline(doc);
+    const deckText = deck
+      ? ` Shared deck in the replay: ${deck.mainExtra} Main + Extra Deck cards and ${deck.side} Side Deck cards.`
+      : " No shared deck was included with this replay.";
+    summary.innerHTML = "";
+    const strong = document.createElement("strong");
+    strong.textContent = winner === null ? `${turns} turns read.` : `${replayPlayerLabel(winner)} won in ${turns} turns.`;
+    summary.append(strong, document.createTextNode(`${deckText} ${events.length} timeline events from ${doc.GameMessages.length} game messages.`));
+    summary.hidden = false;
+    for (const event of events) {
+      const item = document.createElement("li");
+      item.className = `replay-${event.kind}`;
+      item.textContent = event.text;
+      list.append(item);
+    }
+    status.textContent = "Replay read. Card names come from the YGOPRODeck database; face-down cards stay face-down until the replay reveals them.";
+  } catch (error) {
+    status.textContent = error && error.message === "no-decompression"
+      ? "This browser cannot unpack replay codes. Try a current version of Chrome, Edge, Firefox or Safari."
+      : "That code could not be read as an Omega replay. Check that the whole code was copied, with nothing cut off at the start or end.";
+  }
+}
+if ($("read-replay-button")) $("read-replay-button").addEventListener("click", readReplayFromBox);
+if ($("clear-replay-button")) $("clear-replay-button").addEventListener("click", () => {
+  $("replay-code").value = "";
+  $("replay-summary").hidden = true;
+  $("replay-timeline").replaceChildren();
+  $("replay-status").textContent = "In YGO Omega, open the replay and copy its code, then paste it here.";
+});
+
 // Test hooks (used by the local test script only).
 if (typeof window !== "undefined") {
-  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, buildYDKText, deckExportFilename, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck, cardRoles, roleFor, setCardRole, saveRoles, applyRoleTags, ROLE_SAVE_KEY, openingAccess, analyticsMetrics, updateRoleAnalytics, updateAnalytics };
+  window.DuelMentorTest = { decks, cardCache, banStatus, banLabelFor, checkDeckBanlist, encodeDeck, decodeDeckHash, buildShareLink, expandDeck, SAMPLE_DECKS, loadSampleDeck, loadDeckFromHash, parseYDK, buildYDKText, deckExportFilename, normalizeCard, fetchCardsByIds, searchCards, currentFilters, cardPrice, formatPrice, deckPriceTotal, updateDeckPrice, saveDeck, restoreSavedDeck, loadInitialDeck, DECK_SAVE_KEY, renderDeck, cardRoles, roleFor, setCardRole, saveRoles, applyRoleTags, ROLE_SAVE_KEY, openingAccess, analyticsMetrics, updateRoleAnalytics, updateAnalytics, parseBSON, decodeReplayCode, decodeReplayDeck, buildReplayTimeline, replayCodesIn };
 }

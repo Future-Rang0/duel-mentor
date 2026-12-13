@@ -19,7 +19,7 @@
         <span>DUEL<span class="brand-light">MENTOR</span></span>
       </a>
       <div class="topbar-right">
-        <span class="status"><i></i> DECK BUILDER · ANALYTICS</span>
+        <span class="status"><i></i> DECK BUILDER · ANALYTICS · REPLAY</span>
         <button class="button button-quiet" id="new-session">＋ New session</button>
       </div>
     </header>
@@ -34,6 +34,7 @@
       <nav class="workspace-nav" aria-label="Duel Mentor workspaces">
         <button class="workspace-tab active" data-view="builder">01&nbsp; Deck Builder</button>
         <button class="workspace-tab" data-view="analytics">02&nbsp; Analytics</button>
+        <button class="workspace-tab" data-view="replay">03&nbsp; Replay</button>
       </nav>
 
       <section class="workspace view-panel" id="view-builder">
@@ -258,6 +259,21 @@
         <div class="integrity-note"><strong>How to read this dashboard:</strong> role chances come only from your Starter, Extender and Interaction tags and a random 5-card opening hand. They do not model draw effects, matchup strength, recovery, hand-trap resilience, or whether a combo is legal. Card names, types and stats shown here come from the YGOPRODeck database when a card has been looked up; cards imported by ID only, before a lookup, are still counted by ID alone.</div>
       </section>
 
+
+      <section class="view-panel tool-view" id="view-replay" hidden>
+        <div class="tool-heading"><div><span class="eyebrow">03 / REPLAY READER</span><h2>Read an Omega replay</h2><p>Paste a YGO Omega replay code and read the duel turn by turn, with real card names. Face-down cards stay face-down in the timeline until the replay reveals them.</p></div><span class="live-pill">TIMELINE</span></div>
+        <div class="replay-box">
+          <label for="replay-code">YGO OMEGA REPLAY CODE</label>
+          <textarea id="replay-code" rows="6" spellcheck="false" placeholder="Paste the replay code you copied from YGO Omega here"></textarea>
+          <div class="share-row">
+            <button class="button button-primary" id="read-replay-button" type="button">Read replay</button>
+            <button class="button button-quiet" id="clear-replay-button" type="button">Clear</button>
+          </div>
+          <p class="share-status" id="replay-status" aria-live="polite">In YGO Omega, open the replay and copy its code, then paste it here.</p>
+        </div>
+        <div id="replay-summary" hidden></div>
+        <ol class="replay-timeline" id="replay-timeline"></ol>
+      </section>
 
       <footer class="page-footer">DUEL MENTOR <span>·</span> An independent deck-building assistant concept. Not affiliated with or endorsed by Konami.</footer>
     </main>

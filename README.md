@@ -35,6 +35,8 @@ This is a static front-end site. It requires no Node.js, npm, build step, or API
 
 **Role tags and Analytics.** Each Main Deck card row has a role selector: Starter, Extender, Interaction, or Other (the default). Tagging is per card, so every copy of a tagged card counts. Tags are saved in this browser alongside the saved deck (`localStorage` under `duel-mentor-card-roles-v1`), restored on the next visit, and included in share links when present; older share links without tags still load. The three sample decks load with preset tags on cards whose role is clear from their card text; every other sample card is Other, and any tag can be changed. Analytics calculates, from your Main Deck and tags: Starter access, Extender access, and Interaction access (chance of opening at least 1 tagged copy in a random 5-card hand, exact hypergeometric calculation), no-starter opening (dead-hand risk, defined on the page as opening no Starter), interaction density (Interaction copies divided by Main Deck size), and your key Starter (most-copied Starter, its opening chance, and its share of all Starter copies). With no deck loaded or a role untagged, Analytics shows a plain-language prompt instead of a number.
 
+**Replay Reader.** The 03 Replay workspace reads a YGO Omega replay code pasted into the page and shows the duel as a turn-by-turn timeline: turns, phases, draws, Sets, Summons, activations, cards sent to the Graveyard or banished, attacks, damage and LP payments with running LP totals, and the winner. Card passcodes in the timeline are named through the same YGOPRODeck lookup as the deck builder, batched 20 at a time. A passcode of 0 in the replay means the card was face-down or hidden at that point, so the timeline shows it as face-down and never guesses a name. When the replay carries a shared deck, its Main + Extra and Side Deck card counts are shown above the timeline.
+
 **Sample decks.** Three decks load in one tap from the buttons under the deck list: Dark Magician (40 Main / 8 Extra / 5 Side), Blue-Eyes White Dragon (40 / 10 / 5), and Red-Eyes Black Dragon (40 / 8 / 5). Loading a sample replaces the current deck. Every card in each sample was checked against the YGOPRODeck database, and each sample stays inside the deck rules and the banlist limits.
 
 ## How the card database works
@@ -73,6 +75,7 @@ Each response returns the card's real `name`, `type`, `frameType`, `desc` (offic
 - Import and export `.ydk` files (numeric card IDs are preserved), and copy or paste the deck as YDK text for simulators such as YGO Omega (Clipboard YDK). Exported files are named from the deck itself — strongest archetype, Main / Extra / Side counts, and date, for example `ghostrick-40main-10extra-5side-2026-12-12.ydk` — so multiple exports stay distinguishable.
 - Role tags on Main Deck cards (Starter / Extender / Interaction / Other), saved in this browser and carried in share links; sample decks load with preset tags.
 - Analytics: deck counts, unique Main Deck IDs, composition percentages, exact hypergeometric probability for opening at least one selected card in a five-card hand, and role calculations from your tags — Starter / Extender / Interaction access, no-starter opening (dead-hand risk), interaction density, and key Starter — each defined in plain language on the page, with prompts instead of numbers when a role is untagged.
+- Replay Reader: paste a YGO Omega replay code to see a turn-by-turn timeline with real card names, running LP totals, and the winner. Decoding happens in the page: the code is base64 text holding raw DEFLATE data, which inflates to a BSON document (`GameSettings`, players, an optional shared deck, and `GameMessages`); the page reads that document and translates the game messages it recognises into timeline events.
 - Responsive layouts for wide screens and narrow touch screens.
 - Mobile workspace navigation can be horizontally scrolled rather than squeezing all tabs into a cramped row.
 
@@ -80,4 +83,4 @@ Each response returns the card's real `name`, `type`, `frameType`, `desc` (offic
 
 - `index.html` — website structure and workspace views.
 - `styles.css` — Yu-Gi-Oh! table visual system and responsive styling.
-- `app.js` — YDK parsing/export, YGOPRODeck client + cache, deck state, mentor logic, analytics, and prototype interactions.
+- `app.js` — YDK parsing/export, YGOPRODeck client + cache, deck state, mentor logic, analytics, replay decoding, and prototype interactions.
