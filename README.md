@@ -84,3 +84,4 @@ Each response returns the card's real `name`, `type`, `frameType`, `desc` (offic
 - `index.html` — website structure and workspace views.
 - `styles.css` — Yu-Gi-Oh! table visual system and responsive styling.
 - `app.js` — YDK parsing/export, YGOPRODeck client + cache, deck state, mentor logic, analytics, replay decoding, and prototype interactions.
+- `logo.svg` — Duel Mentor logo, shown in the header and browser tab.
