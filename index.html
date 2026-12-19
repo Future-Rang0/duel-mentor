@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="wild-card-theme.css">
 </head>
 <body>
   <div class="app-shell">
@@ -28,7 +29,7 @@
 
     <main>
       <section class="intro">
-        <div class="eyebrow">YOUR STRATEGY. YOUR DECK. YOUR CALL.</div>
+        <div class="eyebrow">THE JESTER ALWAYS WINS. YOUR STRATEGY. YOUR DECK. YOUR CALL.</div>
         <h1>Build beyond the <span>archetype.</span></h1>
         <p>It's time to duel. Search real Yu-Gi-Oh! cards, build your deck on the table, and let the mentor read your ratios.</p>
       </section>
@@ -281,5 +282,8 @@
     </main>
   </div>
   <script src="app.js"></script>
+  <script>
+addEventListener('pointermove',e=>{document.documentElement.style.setProperty('--mx',e.clientX+'px');document.documentElement.style.setProperty('--my',e.clientY+'px')},{passive:true});
+  </script>
 </body>
 </html>
